@@ -581,6 +581,26 @@
                         </ToolTip>
                     </ToolTip.Tip>
                 </avalonia:Icon>
+
+                <CheckBox Grid.Row="16" Grid.Column="2"
+                          IsChecked="{Binding CurrentPreferences.DownloadQuickDownload}"
+                          Content="Quick download (skip the download dialog)"
+                          VerticalAlignment="Center"
+                          HorizontalAlignment="Left" />
+                <avalonia:Icon Grid.Row="16" Grid.Column="4" Classes="Img_Help"
+                               Value="fa-solid fa-circle-question">
+                    <ToolTip.Tip>
+                        <ToolTip Width="350">
+                            <StackPanel>
+                                <TextBlock Classes="TlToolTipHeadlineText"
+                                           Text="Quick download" />
+                                <TextBlock TextAlignment="Justify">
+                                    If enabled, the download button in the search results adds the video to the download queue straight away, using the default quality, folder and filename settings above. "Download Selected" always works this way.
+                                </TextBlock>
+                            </StackPanel>
+                        </ToolTip>
+                    </ToolTip.Tip>
+                </avalonia:Icon>
             </Grid>
 
             <Border Grid.Row="6" Margin="0, 20, 0, 10" Padding="0,0,0,5" BorderThickness="0,0,0,1">
