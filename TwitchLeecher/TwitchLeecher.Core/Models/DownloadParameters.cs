@@ -134,6 +134,7 @@ namespace TwitchLeecher.Core.Models
             set
             {
                 SetProperty(ref _disableConversion, value, nameof(DisableConversion));
+                FirePropertyChanged(nameof(CanCrop));
             }
         }
 
@@ -150,6 +151,9 @@ namespace TwitchLeecher.Core.Models
             get { return _downloadChat; }
             set { SetProperty(ref _downloadChat, value, nameof(DownloadChat)); }
         }
+
+        // cropping needs the ffmpeg conversion step, which clips don't use
+        public bool CanCrop => !_disableConversion && !_video.IsClip;
 
         public bool CropStart
         {
