@@ -6,7 +6,7 @@
              RequestedThemeVariant="Dark">
     <Application.Resources>
         <system:Double x:Key="GlobalFontSize">14</system:Double>
-        <system:Double x:Key="GlobalFontEmphasizeSize">18</system:Double>
+        <system:Double x:Key="GlobalFontEmphasizeSize">16</system:Double>
         <!-- Colors -->
         <SolidColorBrush x:Key="TlTabItemTextForeground" Color="Black" />
         <SolidColorBrush x:Key="MultilineTextBoxMouseOverBorder"
@@ -208,7 +208,7 @@
         </ResourceDictionary>
         <ResourceDictionary x:Key="Shared">
             <system:Double x:Key="GlobalFontSize">14</system:Double>
-            <system:Double x:Key="GlobalFontEmphasizeSize">18</system:Double>
+            <system:Double x:Key="GlobalFontEmphasizeSize">16</system:Double>
             <!-- Colors -->
             <SolidColorBrush x:Key="TlTabItemTextForeground" Color="Black" />
             <SolidColorBrush x:Key="MultilineTextBoxMouseOverBorder"
@@ -311,6 +311,70 @@
             <!-- /Button -->
 
 
+            <!-- Inputs: declared before the class styles below so those still win -->
+            <Style Selector="TextBox, ComboBox, NumericUpDown, CalendarDatePicker">
+                <Setter Property="Background" Value="{DynamicResource InputBackgroundBrush}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource InputBorderBrush}" />
+                <Setter Property="Foreground" Value="{DynamicResource InputForegroundBrush}" />
+                <Setter Property="BorderThickness" Value="1" />
+                <Setter Property="CornerRadius" Value="6" />
+                <Setter Property="MinHeight" Value="36" />
+            </Style>
+            <Style Selector="TextBox">
+                <Setter Property="VerticalContentAlignment" Value="Center" />
+            </Style>
+            <Style Selector="ComboBox">
+                <Setter Property="VerticalContentAlignment" Value="Center" />
+            </Style>
+            <Style Selector="NumericUpDown">
+                <Setter Property="VerticalContentAlignment" Value="Center" />
+            </Style>
+            <Style Selector="TextBox, ComboBox">
+                <Setter Property="Padding" Value="8,0" />
+            </Style>
+            <Style Selector="TextBox:pointerover, TextBox:focus, ComboBox:pointerover, ComboBox:focus, NumericUpDown:pointerover, NumericUpDown:focus-within, CalendarDatePicker:pointerover, CalendarDatePicker:focus-within">
+                <Setter Property="BorderBrush" Value="{DynamicResource InputBorderActiveBrush}" />
+            </Style>
+            <!-- SimpleTheme sets its own grey hover/focus border on these template parts -->
+            <Style Selector="TextBox:pointerover /template/ Border#border, TextBox:focus /template/ Border#border, ComboBox:pointerover /template/ Border#border, ComboBox:focus /template/ Border#border">
+                <Setter Property="BorderBrush" Value="{DynamicResource InputBorderActiveBrush}" />
+            </Style>
+            <!-- The dropdown list lives in a popup: give it and its items explicit theme colours -->
+            <Style Selector="ComboBox /template/ Border#PopupBorder">
+                <Setter Property="Background" Value="{DynamicResource InputBackgroundBrush}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource InputBorderBrush}" />
+            </Style>
+            <Style Selector="ComboBoxItem">
+                <Setter Property="Foreground" Value="{DynamicResource InputForegroundBrush}" />
+            </Style>
+            <Style Selector="ComboBox /template/ ContentPresenter#ContentPresenter">
+                <Setter Property="Foreground" Value="{DynamicResource InputForegroundBrush}" />
+            </Style>
+            <!-- The outer control draws the box; its inner TextBox must not draw a second one -->
+            <Style Selector="NumericUpDown /template/ TextBox#PART_TextBox, CalendarDatePicker /template/ TextBox#PART_TextBox">
+                <Setter Property="Background" Value="Transparent" />
+                <Setter Property="BorderThickness" Value="0" />
+                <Setter Property="MinHeight" Value="0" />
+            </Style>
+            <Style Selector="CheckBox">
+                <Setter Property="Background" Value="{DynamicResource InputBackgroundBrush}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource InputBorderBrush}" />
+            </Style>
+            <!-- RadioButton paints its Background behind the label too, so colour only the circle -->
+            <Style Selector="RadioButton">
+                <Setter Property="Background" Value="Transparent" />
+                <Setter Property="BorderBrush" Value="{DynamicResource InputBorderBrush}" />
+            </Style>
+            <Style Selector="RadioButton /template/ Ellipse#border">
+                <Setter Property="Fill" Value="{DynamicResource InputBackgroundBrush}" />
+            </Style>
+            <Style Selector="CheckBox:pointerover /template/ Border#border, CheckBox:checked /template/ Border#border">
+                <Setter Property="BorderBrush" Value="{DynamicResource InputBorderActiveBrush}" />
+            </Style>
+            <Style Selector="RadioButton:pointerover /template/ Ellipse#border, RadioButton:checked /template/ Ellipse#border">
+                <Setter Property="Stroke" Value="{DynamicResource InputBorderActiveBrush}" />
+            </Style>
+
             <Style Selector="TextBox.TlMultilineTextBox">
                 <Setter Property="Padding" Value="3" />
                 <Setter Property="VerticalContentAlignment" Value="Top" />
@@ -348,6 +412,51 @@
             <!-- /TlIntegerUpDown -->
 
             <!-- TlDateTimePicker -->
+            <!-- Date picker: its inner text box takes VerticalContentAlignment from the picker (default Top),
+                 which left the date sitting high against its label -->
+            <Style Selector="CalendarDatePicker">
+                <Setter Property="VerticalContentAlignment" Value="Center" />
+                <Setter Property="Padding" Value="8,0" />
+            </Style>
+            <!-- Pop-up calendar in theme colours: accent for the chosen day, outlined accent for today -->
+            <Style Selector="Calendar">
+                <Setter Property="Background" Value="{DynamicResource CardBackgroundBrush}" />
+                <Setter Property="HeaderBackground" Value="{DynamicResource InputBackgroundBrush}" />
+                <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource ControlBorderBrush}" />
+                <Setter Property="BorderThickness" Value="1" />
+                <Setter Property="CornerRadius" Value="8" />
+            </Style>
+            <Style Selector="CalendarItem /template/ Border > Border">
+                <Setter Property="BorderBrush" Value="Transparent" />
+            </Style>
+            <Style Selector="CalendarItem /template/ Button.CalendarNavigation > Path">
+                <Setter Property="Fill" Value="{DynamicResource TextPrimaryBrush}" />
+            </Style>
+            <Style Selector="CalendarDayButton, CalendarButton">
+                <Setter Property="Background" Value="{DynamicResource AccentBrush}" />
+                <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
+            </Style>
+            <Style Selector="CalendarDayButton:inactive /template/ ContentPresenter#PART_ContentPresenter, CalendarButton:inactive /template/ ContentPresenter#PART_ContentPresenter">
+                <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}" />
+            </Style>
+            <Style Selector="CalendarDayButton /template/ Rectangle#TodayBackground">
+                <Setter Property="Fill" Value="Transparent" />
+                <Setter Property="Stroke" Value="{DynamicResource AccentBrush}" />
+                <Setter Property="StrokeThickness" Value="1.5" />
+            </Style>
+            <Style Selector="CalendarDayButton:today /template/ ContentPresenter#PART_ContentPresenter">
+                <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
+            </Style>
+            <Style Selector="CalendarDayButton:selected /template/ Rectangle#SelectedBackground, CalendarButton:selected /template/ Rectangle#SelectedBackground">
+                <Setter Property="Opacity" Value="1" />
+            </Style>
+            <Style Selector="CalendarDayButton:selected /template/ ContentPresenter#PART_ContentPresenter">
+                <Setter Property="Foreground" Value="{DynamicResource AccentForegroundBrush}" />
+            </Style>
+            <Style Selector="CalendarDayButton:pointerover /template/ Rectangle#Background, CalendarButton:pointerover /template/ Rectangle#Background">
+                <Setter Property="Opacity" Value="0.3" />
+            </Style>
 
             <!-- TlFadeContentControl -->
 
