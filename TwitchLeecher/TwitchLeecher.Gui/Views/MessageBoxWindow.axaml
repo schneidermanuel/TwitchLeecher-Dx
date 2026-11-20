@@ -22,8 +22,8 @@
     <Border Padding="20" BorderThickness="1" views:WindowDrag.IsHandle="True">
         <Border.Background>
             <LinearGradientBrush EndPoint="0.5,1" StartPoint="0.5,0">
-                <GradientStop Color="#FF2E2E2E" Offset="0" />
-                <GradientStop Color="#FF5B5B5B" Offset="1" />
+                <GradientStop Color="{DynamicResource WindowBackgroundGradientTopColor}" Offset="0" />
+                <GradientStop Color="{DynamicResource WindowBackgroundGradientBottomColor}" Offset="1" />
             </LinearGradientBrush>
         </Border.Background>
         <Grid>
