@@ -18,6 +18,8 @@ namespace TwitchLeecher.Services.Interfaces
 
         Dictionary<TwitchVideoQuality, string> GetPlaylistInfo(string vodId, TwitchVideoAuthInfo vodAuthInfo);
 
+        TwitchStoryboard GetStoryboard(string vodId);
+
         List<TwitchChatMessage> GetChatMessages(string vodId, TimeSpan from, TimeSpan to, Action<TimeSpan> onPage);
         Dictionary<TwitchVideoQuality, string> GetClipQualities(string slug);
 
