@@ -33,6 +33,10 @@ namespace TwitchLeecher.Core.Models
 
         private bool _appShowDonationButton;
 
+        private bool _appMinimiseToTray;
+
+        private bool _appTrayPromptShown;
+
         private RangeObservableCollection<string> _searchFavouriteChannels;
 
         private string _searchChannelName;
@@ -93,6 +97,18 @@ namespace TwitchLeecher.Core.Models
         {
             get { return _appShowDonationButton; }
             set { SetProperty(ref _appShowDonationButton, value); }
+        }
+
+        public bool AppMinimiseToTray
+        {
+            get { return _appMinimiseToTray; }
+            set { SetProperty(ref _appMinimiseToTray, value); }
+        }
+
+        public bool AppTrayPromptShown
+        {
+            get { return _appTrayPromptShown; }
+            set { SetProperty(ref _appTrayPromptShown, value); }
         }
 
         public bool MiscUseExternalPlayer
@@ -348,6 +364,8 @@ namespace TwitchLeecher.Core.Models
                 Version = Version,
                 AppCheckForUpdates = AppCheckForUpdates,
                 AppShowDonationButton = AppShowDonationButton,
+                AppMinimiseToTray = AppMinimiseToTray,
+                AppTrayPromptShown = AppTrayPromptShown,
                 MiscUseExternalPlayer = MiscUseExternalPlayer,
                 MiscExternalPlayer = MiscExternalPlayer,
                 SearchChannelName = SearchChannelName,

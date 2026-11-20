@@ -30,6 +30,8 @@ namespace TwitchLeecher.Services.Services
         private const string APP_THEME = "Theme";
         private const string APP_CHECKFORUPDATES_EL = "CheckForUpdates";
         private const string APP_SHOWDONATIONBUTTON_EL = "ShowDonationButton";
+        private const string APP_MINIMISETOTRAY_EL = "MinimiseToTray";
+        private const string APP_TRAYPROMPTSHOWN_EL = "TrayPromptShown";
 
         private const string SEARCH_EL = "Search";
         private const string SEARCH_FAVCHANNELS_EL = "FavChannels";
@@ -167,6 +169,14 @@ namespace TwitchLeecher.Services.Services
                 XElement appShowDonationButtonEl = new XElement(APP_SHOWDONATIONBUTTON_EL);
                 appShowDonationButtonEl.SetValue(preferences.AppShowDonationButton);
                 appEl.Add(appShowDonationButtonEl);
+
+                XElement appMinimiseToTrayEl = new XElement(APP_MINIMISETOTRAY_EL);
+                appMinimiseToTrayEl.SetValue(preferences.AppMinimiseToTray);
+                appEl.Add(appMinimiseToTrayEl);
+
+                XElement appTrayPromptShownEl = new XElement(APP_TRAYPROMPTSHOWN_EL);
+                appTrayPromptShownEl.SetValue(preferences.AppTrayPromptShown);
+                appEl.Add(appTrayPromptShownEl);
 
                 // Search
                 RangeObservableCollection<string> favChannels = preferences.SearchFavouriteChannels;
@@ -337,6 +347,34 @@ namespace TwitchLeecher.Services.Services
                                 try
                                 {
                                     preferences.AppShowDonationButton = appShowDonationButtonEl.GetValueAsBool();
+                                }
+                                catch
+                                {
+                                    // Value from config file could not be loaded, use default value
+                                }
+                            }
+
+                            XElement appMinimiseToTrayEl = appEl.Element(APP_MINIMISETOTRAY_EL);
+
+                            if (appMinimiseToTrayEl != null)
+                            {
+                                try
+                                {
+                                    preferences.AppMinimiseToTray = appMinimiseToTrayEl.GetValueAsBool();
+                                }
+                                catch
+                                {
+                                    // Value from config file could not be loaded, use default value
+                                }
+                            }
+
+                            XElement appTrayPromptShownEl = appEl.Element(APP_TRAYPROMPTSHOWN_EL);
+
+                            if (appTrayPromptShownEl != null)
+                            {
+                                try
+                                {
+                                    preferences.AppTrayPromptShown = appTrayPromptShownEl.GetValueAsBool();
                                 }
                                 catch
                                 {
@@ -683,6 +721,8 @@ namespace TwitchLeecher.Services.Services
                 Version = _tlVersion,
                 AppCheckForUpdates = true,
                 AppShowDonationButton = true,
+                AppMinimiseToTray = false,
+                AppTrayPromptShown = false,
                 SearchChannelName = null,
                 SearchVideoType = VideoType.Broadcast,
                 SearchLoadLimitType = LoadLimitType.Timespan,
