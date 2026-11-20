@@ -51,126 +51,176 @@
             <view:SubOnlyView />
         </DataTemplate>
     </Window.DataTemplates>
+    <Window.Styles>
+        <!-- Header palette from the redesign; local to this window so other screens keep their own styles -->
+        <Style Selector="Border.TlHeader TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
+        </Style>
+        <Style Selector="Button.TlHeaderTab">
+            <Setter Property="Height" Value="56" />
+            <Setter Property="Padding" Value="12,0" />
+            <Setter Property="CornerRadius" Value="0" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0,0,0,2" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="FontWeight" Value="Medium" />
+        </Style>
+        <Style Selector="Button.TlHeaderTab TextBlock.TabLabel">
+            <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}" />
+        </Style>
+        <Style Selector="Button.TlHeaderTab.active">
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+        <Style Selector="Button.TlHeaderTab.active TextBlock.TabLabel">
+            <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
+        </Style>
+        <Style Selector="Button.TlHeaderTab:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource PanelBackgroundBrush}" />
+        </Style>
+        <Style Selector="Button.TlHeaderTab.active:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+        </Style>
+        <Style Selector="Button.TlHeaderButton">
+            <Setter Property="Height" Value="32" />
+            <Setter Property="Padding" Value="10,0" />
+            <Setter Property="Margin" Value="8,0,0,0" />
+            <Setter Property="CornerRadius" Value="6" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderBrush" Value="{DynamicResource ControlBorderBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+        </Style>
+        <Style Selector="Button.TlHeaderButton:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource CardBackgroundBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource ControlBorderBrush}" />
+        </Style>
+        <Style Selector="Button.TlHeaderButton.on">
+            <Setter Property="BorderBrush" Value="{DynamicResource SuccessBrush}" />
+        </Style>
+        <Style Selector="Button.TlHeaderButton.on avalonia|Icon">
+            <Setter Property="Foreground" Value="{DynamicResource SuccessBrush}" />
+        </Style>
+        <Style Selector="Border.TlToast">
+            <Setter Property="Opacity" Value="0" />
+            <Setter Property="Transitions">
+                <Transitions>
+                    <DoubleTransition Property="Opacity" Duration="0:0:0.3" />
+                </Transitions>
+            </Setter>
+        </Style>
+        <Style Selector="Border.TlToast.shown">
+            <Setter Property="Opacity" Value="1" />
+        </Style>
+    </Window.Styles>
     <Grid>
         <Grid.RowDefinitions>
-            <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <Border Grid.Row="0" BorderThickness="0,0,0,1">
-            <Border.Background>
-                <LinearGradientBrush EndPoint="0.5,1" StartPoint="0.5,0">
-                    <GradientStop Color="{DynamicResource WindowBackgroundGradientTopColor}" Offset="1" />
-                    <GradientStop Color="{DynamicResource WindowBackgroundGradientBottomColor}" Offset="0" />
-                </LinearGradientBrush>
-            </Border.Background>
-            <Grid>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
+        <Border Grid.Row="0" Classes="TlHeader" Height="56" Background="{DynamicResource HeaderBackgroundBrush}"
+                BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,0,0,1">
+            <Grid ColumnDefinitions="Auto,Auto,*,Auto" Margin="16,0">
+                <!-- the logo and name go home (Search), like most apps -->
+                <Button Grid.Column="0" Command="{Binding ShowSearchCommand}" Background="Transparent"
+                        BorderThickness="0" Padding="0" VerticalAlignment="Center" Cursor="Hand"
+                        ToolTip.Tip="Go to Search" AutomationProperties.Name="Twitch Leecher, go to Search">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Image Source="/Assets/TL_Icon.png" Width="28" Height="28" />
+                        <TextBlock Text="Twitch Leecher" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center"
+                                   Foreground="{DynamicResource TextPrimaryBrush}" />
+                    </StackPanel>
+                </Button>
 
-                <Image Grid.Column="0" Source="/Assets/TL_Icon.png" Height="40"
-                       Margin="10" />
-
-                <StackPanel Grid.Column="1" Margin="0,6,0,0">
-                    <TextBlock Classes="TlTitleText"
-                               Text="{Binding Title, FallbackValue='Twitch Leecher DX'}" />
-                    <TextBlock Classes="SubTitleText" Text="The Broadcast Downloader" />
-                </StackPanel>
-
-                <StackPanel Grid.Column="2" Orientation="Horizontal"
-                            IsVisible="{Binding IsAuthenticated}"
-                            Margin="10,0" HorizontalAlignment="Right" VerticalAlignment="Center">
-                    <Button Command="{Binding ShowSearchCommand}" Width="155">
-                        <StackPanel Orientation="Horizontal">
-                            <avalonia:Icon Value="fa-solid fa-magnifying-glass" Margin="0,1,0,0" Width="16" Height="16"
-                                           RenderTransformOrigin="0.5,0.5" />
-                            <TextBlock VerticalAlignment="Center" Margin="5,0,0,0">
-                                <Run Text="Search" />
-                                <Run
-                                    Text="{Binding VideosCount, Mode=OneWay, StringFormat=' ({0})', FallbackValue=' (100)'}" />
-                            </TextBlock>
-                        </StackPanel>
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4" Margin="16,0,0,0"
+                            IsVisible="{Binding IsAuthenticated}">
+                    <Button Classes="TlHeaderTab" Classes.active="{Binding IsSearchActive}"
+                            Command="{Binding ShowSearchCommand}"
+                            ToolTip.Tip="Search for videos"
+                            AutomationProperties.Name="Search">
+                        <TextBlock Classes="TabLabel" Text="Search" />
                     </Button>
-                    <Button Command="{Binding ShowDownloadsCommand}"
-                            Width="155" Margin="5,0,0,0">
-                        <StackPanel Orientation="Horizontal">
-                            <avalonia:Icon Value="fa-solid fa-download" Margin="0,1,0,0" Width="16" Height="16"
-                                           RenderTransformOrigin="0.5,0.5" />
-                            <TextBlock VerticalAlignment="Center" Margin="5,0,0,0">
-                                <Run Text="Downloads" />
-                                <Run
-                                    Text="{Binding DownloadsCount, Mode=OneWay, StringFormat=' ({0})', FallbackValue=' (100)'}" />
-                            </TextBlock>
+                    <Button Classes="TlHeaderTab" Classes.active="{Binding IsDownloadsActive}"
+                            Command="{Binding ShowDownloadsCommand}"
+                            ToolTip.Tip="Show downloads"
+                            AutomationProperties.Name="{Binding DownloadsCount, StringFormat='Downloads ({0})'}">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <TextBlock Classes="TabLabel" Text="Downloads" VerticalAlignment="Center" />
+                            <Border Background="{DynamicResource DividerBrush}" CornerRadius="10" Padding="7,1" VerticalAlignment="Center">
+                                <TextBlock Text="{Binding DownloadsCount, FallbackValue=0}" FontSize="12"
+                                           FontWeight="Normal" />
+                            </Border>
                         </StackPanel>
                     </Button>
                 </StackPanel>
 
-                <StackPanel Grid.Column="3"
-                            IsVisible="{Binding IsAuthenticated}"
-                            Margin="0,0,10,0" Orientation="Horizontal" VerticalAlignment="Center">
-                    <Button Classes="TlMiniButton" Command="{Binding ShowSubOnlyCommand}"
-                            Background="{Binding SubOnlyButtonColor}"
-                            Margin="0,0,5,0">
-                        <avalonia:Icon Value="fa-solid fa-star" />
+                <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center"
+                            IsVisible="{Binding IsAuthenticated}">
+                    <Button Classes="TlHeaderButton" Command="{Binding ShowPreferencesCommand}"
+                            ToolTip.Tip="Settings"
+                            AutomationProperties.Name="Settings">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <avalonia:Icon Value="fa-solid fa-gear" Width="12" Height="12" />
+                            <TextBlock Text="Settings" VerticalAlignment="Center" />
+                        </StackPanel>
                     </Button>
-                    <Button Classes="TlMiniButton" Command="{Binding ShowPreferencesCommand}"
-                            Margin="0,0,5,0">
-                        <avalonia:Icon Value="fa-solid fa-gears" Margin="0,1,0,0" Width="16" Height="16"
-                                       RenderTransformOrigin="0.5,0.5" />
+                    <Button Classes="TlHeaderButton" Command="{Binding ShowInfoCommand}"
+                            ToolTip.Tip="Info"
+                            AutomationProperties.Name="Info">
+                        <avalonia:Icon Value="fa-solid fa-circle-question" Width="14" Height="14" />
                     </Button>
-                    <Button Classes="TlMiniButton" Command="{Binding DonateCommand}"
+                    <Button Classes="TlHeaderButton" Command="{Binding DonateCommand}"
                             IsVisible="{Binding ShowDonationButton}"
-                            Margin="0,0,5,0">
-                        <avalonia:Icon Value="fa-solid fa-dollar-sign" Margin="0,1,0,0" Width="16" Height="16"
-                                       RenderTransformOrigin="0.5,0.5" />
-                    </Button>
-                    <Button Classes="TlMiniButton" Command="{Binding ShowInfoCommand}" Margin="0,0,5,0">
-                        <avalonia:Icon Value="fa-solid fa-circle-question" Margin="0,1,0,0" Width="16" Height="16"
-                                       RenderTransformOrigin="0.5,0.5" />
-                    </Button>
-                    <Button Classes="TlMiniButton" Command="{Binding RevokeCommand}">
-                        <avalonia:Icon Value="fa-solid fa-right-from-bracket" Margin="0,1,0,0" Width="16" Height="16"
-                                       RenderTransformOrigin="0.5,0.5" />
+                            ToolTip.Tip="Donate"
+                            AutomationProperties.Name="Donate">
+                        <avalonia:Icon Value="fa-solid fa-dollar-sign" Width="14" Height="14" />
                     </Button>
                 </StackPanel>
             </Grid>
         </Border>
 
-        <Grid Grid.Row="1" Grid.RowSpan="2">
-            <Grid>
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="*" />
-                    <RowDefinition Height="Auto" />
-                </Grid.RowDefinitions>
-                <ContentControl Content="{Binding MainView}" />
-                <ItemsControl Grid.Row="1" ItemsSource="{Binding MainView.MenuCommands}" Margin="10">
-                    <ItemsControl.ItemsPanel>
-                        <ItemsPanelTemplate>
-                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" />
-                        </ItemsPanelTemplate>
-                    </ItemsControl.ItemsPanel>
-                    <ItemsControl.DataTemplates>
-                        <DataTemplate DataType="models:MenuCommand">
+        <Grid Grid.Row="1">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+            <ContentControl Content="{Binding MainView}" />
+            <ItemsControl Grid.Row="1" ItemsSource="{Binding MainView.MenuCommands}" Margin="10">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" />
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.DataTemplates>
+                    <DataTemplate DataType="models:MenuCommand">
 
-                            <Button Command="{Binding Command}" Width="{Binding Width}" Margin="0 0 10 0">
-                                <StackPanel Orientation="Horizontal">
-                                    <avalonia:Icon Value="{Binding Icon}" Margin="0 0 10 0" />
-                                    <TextBlock Text="{Binding Label}" />
-                                </StackPanel>
-                            </Button>
-                        </DataTemplate>
-                    </ItemsControl.DataTemplates>
-                </ItemsControl>
-            </Grid>
+                        <Button Command="{Binding Command}" Width="{Binding Width}" Margin="0 0 10 0">
+                            <StackPanel Orientation="Horizontal">
+                                <avalonia:Icon Value="{Binding Icon}" Margin="0 0 10 0" />
+                                <TextBlock Text="{Binding Label}" />
+                            </StackPanel>
+                        </Button>
+                    </DataTemplate>
+                </ItemsControl.DataTemplates>
+            </ItemsControl>
         </Grid>
-        <Grid Grid.Row="1" Background="{DynamicResource GlobalThemeColor}" IsVisible="{Binding ShowNotification}">
-            <TextBlock Margin="0 10" TextAlignment="Center" HorizontalAlignment="Center" Text="{Binding Notification}" />
-        </Grid>
+
+        <!-- Toast: bottom-right, above the page's command bar; fades via the TlToast style -->
+        <Border Grid.Row="1" Classes="TlToast" Classes.shown="{Binding ShowNotification}"
+                IsHitTestVisible="{Binding ShowNotification}"
+                HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="16,16,16,64"
+                MaxWidth="360" Padding="14,10" CornerRadius="8"
+                Background="{DynamicResource CardBackgroundBrush}" BorderBrush="{DynamicResource ControlBorderBrush}" BorderThickness="1"
+                BoxShadow="0 4 16 0 #66000000">
+            <StackPanel Orientation="Horizontal" Spacing="10">
+                <avalonia:Icon Value="fa-solid fa-circle-info" Foreground="{DynamicResource AccentBrush}" Width="14" Height="14"
+                               VerticalAlignment="Top" Margin="0,2,0,0" />
+                <TextBlock Text="{Binding Notification}" Foreground="{DynamicResource TextPrimaryBrush}" TextWrapping="Wrap" MaxWidth="300" />
+            </StackPanel>
+        </Border>
     </Grid>
 </Window>

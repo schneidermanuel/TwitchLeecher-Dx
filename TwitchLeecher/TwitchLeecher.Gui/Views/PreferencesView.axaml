@@ -37,7 +37,23 @@
             </Grid.RowDefinitions>
 
             <Border Grid.Row="0" Margin="0, 0, 0, 10" Padding="0,0,0,5" BorderThickness="0,0,0,1">
-                <TextBlock Text="Application" FontSize="20" FontWeight="Bold" />
+                <DockPanel>
+                    <!-- sub-only setup moved here from the header; status and command live on the main window -->
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                        <TextBlock VerticalAlignment="Center"
+                                   Text="{Binding $parent[Window].((viewModels:MainWindowVM)DataContext).UserName, StringFormat='Signed in as {0}', FallbackValue='Signed in'}" />
+                        <Button Content="Log out" Margin="0,0,12,0"
+                                Command="{Binding $parent[Window].((viewModels:MainWindowVM)DataContext).RevokeCommand}"
+                                AutomationProperties.Name="Log out of Twitch" />
+                        <TextBlock Text="{Binding $parent[Window].((viewModels:MainWindowVM)DataContext).SubOnlyLabel}"
+                                   VerticalAlignment="Center" />
+                        <Button Content="Set up"
+                                Command="{Binding $parent[Window].((viewModels:MainWindowVM)DataContext).ShowSubOnlyCommand}"
+                                ToolTip.Tip="Sign in with a subscriber account to download sub-only videos"
+                                AutomationProperties.Name="Set up sub-only downloads" />
+                    </StackPanel>
+                    <TextBlock Text="Application" FontSize="20" FontWeight="Bold" />
+                </DockPanel>
             </Border>
 
             <Grid Grid.Row="1" Margin="15,0,0,0">
