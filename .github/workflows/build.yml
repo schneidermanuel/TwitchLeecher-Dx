@@ -80,6 +80,18 @@ jobs:
           if ! kill -0 $pid 2>/dev/null; then cat startup.log; echo "TwitchLeecher exited during start-up"; exit 1; fi
           kill $pid
 
+      # The command-line tool: publish it next to the app and check it starts and parses arguments.
+      - name: Command-line tool
+        shell: bash
+        run: |
+          dotnet publish TwitchLeecher/TwitchLeecher.Cli/TwitchLeecher.Cli.csproj -c Release -r ${{ matrix.rid }} --self-contained -o publish-cli
+          tl=./publish-cli/tl; [ -f "$tl.exe" ] && tl="$tl.exe"
+          "$tl" --help
+          set +e; "$tl" download https://www.twitch.tv/videos/123 --bogus x; usage=$?; "$tl" search somechannel; signin=$?; set -e
+          echo "wrong option -> $usage (want 2), no sign-in -> $signin (want 3)"
+          [ "$usage" = 2 ] && [ "$signin" = 3 ]
+          cp -r publish-cli/. publish/
+
       - name: Artifact name from branch
         shell: bash
         env:

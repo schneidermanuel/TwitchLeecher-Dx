@@ -248,7 +248,7 @@ namespace TwitchLeecher.Gui.ViewModels
 
             Preferences currentPrefs = _preferencesService.CurrentPreferences.Clone();
 
-            TwitchVideoQuality selectedQuality = GetSelectedQuality(qualities, currentPrefs.DownloadDefaultQuality);
+            TwitchVideoQuality selectedQuality = currentPrefs.DownloadDefaultQuality.PickFrom(qualities);
 
             // clips are always a ready-made mp4
             bool disableConversion = currentPrefs.DownloadDisableConversion && !video.IsClip;
@@ -354,73 +354,6 @@ namespace TwitchLeecher.Gui.ViewModels
             {
                 _dialogService.ShowAndLogException(ex);
             }
-        }
-
-        private TwitchVideoQuality GetSelectedQuality(List<TwitchVideoQuality> qualities, DefaultQuality defaultQuality)
-        {
-            TwitchVideoQuality sourceQuality = qualities.Find(q => q.IsSource);
-
-            if (sourceQuality == null)
-            {
-                sourceQuality = qualities[0];
-            }
-
-            if (defaultQuality.IsSource)
-            {
-                return sourceQuality;
-            }
-
-            if (defaultQuality.IsAudioOnly)
-            {
-                TwitchVideoQuality audioOnlyQuality = qualities.FirstOrDefault(q => q.IsAudioOnly);
-
-                if (audioOnlyQuality != null)
-                {
-                    return audioOnlyQuality;
-                }
-                else
-                {
-                    return sourceQuality;
-                }
-            }
-
-            IEnumerable<TwitchVideoQuality> visualQualities = qualities.Where(q => !q.IsAudioOnly);
-
-            int defaultRes = defaultQuality.VerticalResolution;
-
-            TwitchVideoQuality selectedQuality = null;
-
-            foreach (TwitchVideoQuality quality in visualQualities)
-            {
-                if (quality.VerticalResolution <= defaultRes && (selectedQuality == null ||
-                                                                 selectedQuality.VerticalResolution <
-                                                                 quality.VerticalResolution))
-                {
-                    selectedQuality = quality;
-                }
-            }
-
-            if (selectedQuality != null)
-            {
-                return selectedQuality;
-            }
-
-            foreach (TwitchVideoQuality quality in visualQualities)
-            {
-                if (quality.VerticalResolution >= defaultRes && (selectedQuality == null ||
-                                                                 selectedQuality.VerticalResolution >
-                                                                 quality.VerticalResolution))
-                {
-                    selectedQuality = quality;
-                }
-            }
-
-            if (selectedQuality != null)
-            {
-                return selectedQuality;
-            }
-
-            return sourceQuality;
         }
 
         public void ShowSearch()
