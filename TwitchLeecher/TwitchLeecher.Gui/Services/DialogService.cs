@@ -1,6 +1,7 @@
-﻿using System.ComponentModel;
+﻿using System;
+using System.ComponentModel;
 using System.Diagnostics;
-using Ninject;
+using Microsoft.Extensions.DependencyInjection;
 using Avalonia.Input;
 using Avalonia.Platform.Storage;
 using Avalonia.Controls;
@@ -18,7 +19,7 @@ namespace TwitchLeecher.Gui.Services
     {
         #region Fields
 
-        private readonly IKernel _kernel;
+        private readonly IServiceProvider _services;
         private readonly ILogService _logService;
 
         private bool _busy;
@@ -28,9 +29,9 @@ namespace TwitchLeecher.Gui.Services
 
         #region Constructor
 
-        public DialogService(IKernel kernel, ILogService logService)
+        public DialogService(IServiceProvider services, ILogService logService)
         {
-            _kernel = kernel;
+            _services = services;
             _logService = logService;
         }
 
@@ -53,7 +54,7 @@ namespace TwitchLeecher.Gui.Services
             var result =
                 await Dispatcher.UIThread.InvokeAsync(() =>
                 {
-                    MainWindow owner = _kernel.Get<MainWindow>();
+                    MainWindow owner = _services.GetRequiredService<MainWindow>();
 
                     // a dialog can't open on a window hidden in the tray, so bring that back first
                     if (!owner.IsVisible)
@@ -125,7 +126,7 @@ namespace TwitchLeecher.Gui.Services
 
         public async void ShowFolderBrowserDialog(string folder, Action<bool, string> dialogCompleteCallback)
         {
-            var window = _kernel.Get<MainWindow>();
+            var window = _services.GetRequiredService<MainWindow>();
             var picker = await window.StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
             {
                 AllowMultiple = false
@@ -189,7 +190,7 @@ namespace TwitchLeecher.Gui.Services
         public async void ShowFileBrowserDialog(CommonFileDialogFilter filter, string folder,
             Action<bool, string> dialogCompleteCallback)
         {
-            var window = _kernel.Get<MainWindow>();
+            var window = _services.GetRequiredService<MainWindow>();
             var result = await window.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
             {
                 AllowMultiple = false,
@@ -212,8 +213,8 @@ namespace TwitchLeecher.Gui.Services
 
         public void ShowUpdateInfoDialog(UpdateInfo updateInfo)
         {
-            UpdateInfoViewModel model = _kernel.Get<UpdateInfoViewModel>();
-            var mainWindow = _kernel.Get<MainWindow>();
+            UpdateInfoViewModel model = _services.GetRequiredService<UpdateInfoViewModel>();
+            var mainWindow = _services.GetRequiredService<MainWindow>();
             model.UpdateInfo = updateInfo;
 
             UpdateInfoView view = new UpdateInfoView
@@ -235,7 +236,7 @@ namespace TwitchLeecher.Gui.Services
             {
                 _busy = busy;
 
-                var window = _kernel.Get<MainWindow>();
+                var window = _services.GetRequiredService<MainWindow>();
                 window.Cursor = busy ? new Cursor(StandardCursorType.Wait) : Cursor.Default;
                 if (_busy)
                 {
