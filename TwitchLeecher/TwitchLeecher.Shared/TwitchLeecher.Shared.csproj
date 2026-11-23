@@ -24,7 +24,6 @@
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Avalonia.Desktop" Version="11.3.23" />
-    <PackageReference Include="Avalonia.ReactiveUI" Version="11.3.9" />
     <PackageReference Include="Ninject" Version="4.0.0-beta.1" />
   </ItemGroup>
 </Project>
