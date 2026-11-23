@@ -25,9 +25,9 @@ namespace TwitchLeecher.Services.Services
         {
             try
             {
-                using (WebClient webClient = new WebClient() { Encoding = Encoding.UTF8 })
+                using (HttpRequestClient webClient = new HttpRequestClient())
                 {
-                    webClient.Headers.Add(HttpRequestHeader.UserAgent, "TwitchLeecher-Dx");
+                    webClient.AddHeader("User-Agent", "TwitchLeecher-Dx");
 
                     string result = webClient.DownloadString(ReleasesApiUrl);
 
