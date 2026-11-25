@@ -72,6 +72,8 @@ namespace TwitchLeecher.Core.Models
         private bool _downloadKeepTsOnFailure;
         private bool _downloadChatRealTime;
 
+        private int _downloadMaxSpeed;
+
         private bool _downloadDisableConversion;
 
         private bool _downloadQuickDownload;
@@ -262,6 +264,13 @@ namespace TwitchLeecher.Core.Models
         {
             get { return _downloadKeepTsOnFailure; }
             set { SetProperty(ref _downloadKeepTsOnFailure, value); }
+        }
+
+        // MB/s for all downloads together; 0 = no limit
+        public int DownloadMaxSpeed
+        {
+            get { return _downloadMaxSpeed; }
+            set { SetProperty(ref _downloadMaxSpeed, value); }
         }
 
         public bool DownloadDisableConversion
@@ -462,6 +471,7 @@ namespace TwitchLeecher.Core.Models
                 DownloadRemoveCompleted = DownloadRemoveCompleted,
                 DownloadKeepTsOnFailure = DownloadKeepTsOnFailure,
                 DownloadChatRealTime = DownloadChatRealTime,
+                DownloadMaxSpeed = DownloadMaxSpeed,
                 DownloadDisableConversion = DownloadDisableConversion,
                 DownloadQuickDownload = DownloadQuickDownload,
                 DownloadCompress = DownloadCompress,

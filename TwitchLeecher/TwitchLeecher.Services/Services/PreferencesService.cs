@@ -54,6 +54,7 @@ namespace TwitchLeecher.Services.Services
         private const string DOWNLOAD_REMOVECOMPLETED_EL = "RemoveCompleted";
         private const string DOWNLOAD_KEEPTSONFAILURE_EL = "KeepTsOnFailure";
         private const string DOWNLOAD_CHATREALTIME_EL = "ChatRealTime";
+        private const string DOWNLOAD_MAXSPEED_EL = "MaxSpeed";
         private const string DOWNLOAD_DISABLECONVERSION_EL = "DisableConversion";
         private const string DOWNLOAD_QUICKDOWNLOAD_EL = "QuickDownload";
         private const string DOWNLOAD_COMPRESS_EL = "Compress";
@@ -273,6 +274,10 @@ namespace TwitchLeecher.Services.Services
                 XElement downloadChatRealTimeEl = new XElement(DOWNLOAD_CHATREALTIME_EL);
                 downloadChatRealTimeEl.SetValue(preferences.DownloadChatRealTime);
                 downloadEl.Add(downloadChatRealTimeEl);
+
+                XElement downloadMaxSpeedEl = new XElement(DOWNLOAD_MAXSPEED_EL);
+                downloadMaxSpeedEl.SetValue(preferences.DownloadMaxSpeed);
+                downloadEl.Add(downloadMaxSpeedEl);
 
                 XElement downloadDisableConversionEl = new XElement(DOWNLOAD_DISABLECONVERSION_EL);
                 downloadDisableConversionEl.SetValue(preferences.DownloadDisableConversion);
@@ -693,6 +698,20 @@ namespace TwitchLeecher.Services.Services
                                 try
                                 {
                                     preferences.DownloadChatRealTime = downloadChatRealTimeEl.GetValueAsBool();
+                                }
+                                catch
+                                {
+                                    // Value from config file could not be loaded, use default value
+                                }
+                            }
+
+                            XElement downloadMaxSpeedEl = downloadEl.Element(DOWNLOAD_MAXSPEED_EL);
+
+                            if (downloadMaxSpeedEl != null)
+                            {
+                                try
+                                {
+                                    preferences.DownloadMaxSpeed = Math.Max(0, downloadMaxSpeedEl.GetValueAsInt());
                                 }
                                 catch
                                 {
