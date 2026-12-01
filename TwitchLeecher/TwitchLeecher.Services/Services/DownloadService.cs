@@ -471,8 +471,9 @@ namespace TwitchLeecher.Services.Services
             log(Environment.NewLine + Environment.NewLine + "ACCESS INFO");
             log(Environment.NewLine +
                 "--------------------------------------------------------------------------------------------");
-            log(Environment.NewLine + "Token: " + vodAuthInfo.Token);
-            log(Environment.NewLine + "Signature: " + vodAuthInfo.Signature);
+            // the token holds the signed-in user's Twitch id, and people post this log in bug reports
+            log(Environment.NewLine + "Token: " + (string.IsNullOrEmpty(vodAuthInfo.Token) ? "missing" : "received (hidden)"));
+            log(Environment.NewLine + "Signature: " + (string.IsNullOrEmpty(vodAuthInfo.Signature) ? "missing" : "received (hidden)"));
             log(Environment.NewLine + "Sub-Only: " + (vodAuthInfo.SubOnly ? "Yes" : "No"));
             log(Environment.NewLine + "Privileged: " + (vodAuthInfo.Privileged ? "Yes" : "No"));
         }
