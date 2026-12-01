@@ -52,6 +52,8 @@ jobs:
 
       - run: dotnet build ${{ env.PROJ }} -c Release --no-restore
 
+      - run: dotnet test TwitchLeecher/TwitchLeecher.Tests/TwitchLeecher.Tests.csproj -c Release
+
       - run: dotnet publish ${{ env.PROJ }} -c Release -r ${{ matrix.rid }} --self-contained -o publish
 
       - name: Check ffmpeg.exe is in the publish output
