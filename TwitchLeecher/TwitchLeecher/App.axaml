@@ -137,6 +137,8 @@
             <SolidColorBrush x:Key="TextPrimaryBrush" Color="#FFF2F2F5" />
             <SolidColorBrush x:Key="TextMutedBrush" Color="#FFA8A8B3" />
             <SolidColorBrush x:Key="AccentBrush" Color="#FF9146FF" />
+            <!-- downloading/paused status pills on the Downloads page -->
+            <SolidColorBrush x:Key="StatusActiveBrush" Color="#FF9146FF" />
             <SolidColorBrush x:Key="AccentForegroundBrush" Color="#FFFFFFFF" />
             <SolidColorBrush x:Key="SuccessBrush" Color="#FF3FB950" />
             <SolidColorBrush x:Key="WarningBrush" Color="#FFFFC14D" />
@@ -221,6 +223,8 @@
             <SolidColorBrush x:Key="TextPrimaryBrush" Color="#FFFFFFFF" />
             <SolidColorBrush x:Key="TextMutedBrush" Color="#FFCCCCCC" />
             <SolidColorBrush x:Key="AccentBrush" Color="#FFFFC864" />
+            <!-- downloading/paused status pills on the Downloads page -->
+            <SolidColorBrush x:Key="StatusActiveBrush" Color="#FFFFC864" />
             <SolidColorBrush x:Key="AccentForegroundBrush" Color="#FF1A1A1A" />
             <SolidColorBrush x:Key="SuccessBrush" Color="#FF3FB950" />
             <SolidColorBrush x:Key="WarningBrush" Color="#FFFFC14D" />
@@ -330,6 +334,8 @@
             <SolidColorBrush x:Key="TextPrimaryBrush" Color="#FFF5ECDC" />
             <SolidColorBrush x:Key="TextMutedBrush" Color="#FFC9B49C" />
             <SolidColorBrush x:Key="AccentBrush" Color="#FFC42A31" />
+            <!-- downloading/paused status pills on the Downloads page --> <!-- Coyote: turquoise, its red accent is unreadable as text on its own pill -->
+            <SolidColorBrush x:Key="StatusActiveBrush" Color="#FF45C7D9" />
             <SolidColorBrush x:Key="AccentForegroundBrush" Color="#FFF5ECDC" />
             <SolidColorBrush x:Key="SuccessBrush" Color="#FF5CC97A" />
             <SolidColorBrush x:Key="WarningBrush" Color="#FFF0C02E" />
