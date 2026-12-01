@@ -1,16 +1,20 @@
 ﻿using System.Collections;
+using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using System.Collections.Specialized;
 using System.ComponentModel;
 using System.Windows.Input;
 using CommunityToolkit.Mvvm.Input;
+using TwitchLeecher.Core.Events;
 using TwitchLeecher.Core.Models;
 using TwitchLeecher.Gui.Interfaces;
 using TwitchLeecher.Gui.Types;
 using TwitchLeecher.Services.Interfaces;
 using TwitchLeecher.Services.Services;
 using TwitchLeecher.Shared.Commands;
+using TwitchLeecher.Shared.Events;
+using TwitchLeecher.Shared.Helpers;
 
 namespace TwitchLeecher.Gui.ViewModels
 {
@@ -33,6 +37,9 @@ namespace TwitchLeecher.Gui.ViewModels
             new TwitchVideoQuality("chunked", "Source", "1920x1080");
 
         private Preferences _currentPreferences;
+
+        // the saved values the page was loaded from, to tell what was changed elsewhere from what was edited here
+        private Preferences _loadedFrom;
 
         private ICommand _addFavouriteChannelCommand;
         private ICommand _removeFavouriteChannelCommand;
@@ -59,7 +66,8 @@ namespace TwitchLeecher.Gui.ViewModels
             INotificationService notificationService,
             IPreferencesService preferencesService,
             IThemeService themeService,
-            IFilenameService filenameService)
+            IFilenameService filenameService,
+            IEventAggregator eventAggregator)
         {
             _dialogService = dialogService;
             _notificationService = notificationService;
@@ -68,6 +76,9 @@ namespace TwitchLeecher.Gui.ViewModels
             _filenameService = filenameService;
 
             _commandLockObject = new object();
+
+            // other parts of the app save preferences too (the tray question, the favourite star)
+            eventAggregator.GetEvent<PreferencesSavedEvent>().Subscribe(PreferencesSavedElsewhere, ThreadOption.UIThread);
         }
 
         #endregion Constructors
@@ -80,6 +91,7 @@ namespace TwitchLeecher.Gui.ViewModels
             {
                 if (_currentPreferences == null)
                 {
+                    _loadedFrom = _preferencesService.CurrentPreferences.Clone();
                     _currentPreferences = Track(_preferencesService.CurrentPreferences.Clone());
                 }
 
@@ -554,6 +566,72 @@ namespace TwitchLeecher.Gui.ViewModels
             }
         }
 
+        // Something else saved the preferences. Without unsaved edits the page simply reloads; with them, it takes
+        // over each value that changed elsewhere and was not edited here, so the next Save does not undo it.
+        private void PreferencesSavedElsewhere()
+        {
+            if (_currentPreferences == null || _loadedFrom == null)
+            {
+                return;
+            }
+
+            Preferences saved = _preferencesService.CurrentPreferences;
+
+            if (!HasChanges)
+            {
+                CurrentPreferences = null;
+                FirePropertyChanged(nameof(CurrentPreferences));
+                return;
+            }
+
+            foreach (PropertyInfo property in SettingProperties())
+            {
+                object now = property.GetValue(saved);
+
+                if (SameValue(now, property.GetValue(_loadedFrom)) ||
+                    !SameValue(property.GetValue(_currentPreferences), property.GetValue(_loadedFrom)))
+                {
+                    continue;
+                }
+
+                if (property.CanWrite)
+                {
+                    property.SetValue(_currentPreferences, now);
+                }
+                else if (property.GetValue(_currentPreferences) is RangeObservableCollection<string> list &&
+                         now is IEnumerable<string> items)
+                {
+                    list.Clear();
+                    list.AddRange(items.ToList());
+                }
+            }
+
+            _loadedFrom = saved.Clone();
+            HasChanges = !SameValues(_currentPreferences, saved);
+        }
+
+        private static IEnumerable<PropertyInfo> SettingProperties()
+        {
+            return typeof(Preferences)
+                .GetProperties(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly)
+                .Where(p => p.CanRead && p.GetIndexParameters().Length == 0);
+        }
+
+        private static bool SameValue(object a, object b)
+        {
+            if (a is string || b is string)
+            {
+                return string.Equals(a as string ?? string.Empty, b as string ?? string.Empty);
+            }
+
+            if (a is IEnumerable ea && b is IEnumerable eb)
+            {
+                return ea.Cast<object>().SequenceEqual(eb.Cast<object>());
+            }
+
+            return Equals(a, b);
+        }
+
         // Compares the settings themselves (not validation state from the base class); null and "" count as equal.
         private static bool SameValues(Preferences edited, Preferences saved)
         {
@@ -562,38 +640,7 @@ namespace TwitchLeecher.Gui.ViewModels
                 return ReferenceEquals(edited, saved);
             }
 
-            foreach (PropertyInfo property in typeof(Preferences).GetProperties(
-                         BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly))
-            {
-                if (!property.CanRead || property.GetIndexParameters().Length > 0)
-                {
-                    continue;
-                }
-
-                object a = property.GetValue(edited);
-                object b = property.GetValue(saved);
-
-                if (a is string || b is string)
-                {
-                    if (!string.Equals(a as string ?? string.Empty, b as string ?? string.Empty))
-                    {
-                        return false;
-                    }
-                }
-                else if (a is IEnumerable ea && b is IEnumerable eb)
-                {
-                    if (!ea.Cast<object>().SequenceEqual(eb.Cast<object>()))
-                    {
-                        return false;
-                    }
-                }
-                else if (!Equals(a, b))
-                {
-                    return false;
-                }
-            }
-
-            return true;
+            return SettingProperties().All(p => SameValue(p.GetValue(edited), p.GetValue(saved)));
         }
 
         private void ValidateForSaveBar()
