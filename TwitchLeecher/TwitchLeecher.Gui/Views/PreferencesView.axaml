@@ -497,6 +497,29 @@
                                     <TextBlock Classes="sub" Text="Skip the download dialog and use these defaults" />
                                 </StackPanel>
                             </CheckBox>
+                            <CheckBox IsChecked="{Binding CurrentPreferences.DownloadCompress}">
+                                <StackPanel>
+                                    <TextBlock Text="Compress videos after download" />
+                                    <TextBlock Classes="sub" Text="Re-encodes each finished video to a smaller file; takes a while" />
+                                </StackPanel>
+                            </CheckBox>
+                            <Grid ColumnDefinitions="Auto,8,Auto" RowDefinitions="Auto,8,Auto" Margin="24,0,0,0"
+                                  IsEnabled="{Binding CurrentPreferences.DownloadCompress}">
+                                <TextBlock Grid.Row="0" Grid.Column="0" Text="Compression" VerticalAlignment="Center" />
+                                <ComboBox Grid.Row="0" Grid.Column="2" SelectedIndex="{Binding CurrentPreferences.DownloadCompressLevelIndex}" MinWidth="260"
+                                          AutomationProperties.Name="Compression level">
+                                    <ComboBoxItem Content="Light: H.264, plays everywhere" />
+                                    <ComboBoxItem Content="Balanced: H.265, about half the size" />
+                                    <ComboBoxItem Content="Strong: H.265, smallest, some quality loss" />
+                                </ComboBox>
+                                <TextBlock Grid.Row="2" Grid.Column="0" Text="Encoder" VerticalAlignment="Center" />
+                                <ComboBox Grid.Row="2" Grid.Column="2" SelectedIndex="{Binding CurrentPreferences.DownloadCompressEncoderIndex}" MinWidth="260"
+                                          AutomationProperties.Name="Compression encoder">
+                                    <ComboBoxItem Content="Auto: graphics card if available" />
+                                    <ComboBoxItem Content="CPU: smallest files, slower" />
+                                    <ComboBoxItem Content="Graphics card: fastest, files a bit bigger" />
+                                </ComboBox>
+                            </Grid>
                             <CheckBox IsChecked="{Binding CurrentPreferences.DownloadRemoveCompleted}">
                                 <TextBlock Text="Remove finished downloads from the queue" />
                             </CheckBox>
