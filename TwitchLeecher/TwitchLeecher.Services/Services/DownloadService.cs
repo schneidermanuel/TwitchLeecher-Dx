@@ -186,7 +186,7 @@ namespace TwitchLeecher.Services.Services
                         TwitchVideoQuality quality = downloadParams.SelectedQuality;
 
                         Action<DownloadState> setDownloadState = download.SetDownloadState;
-                        Action<string> log = download.AppendLog;
+                        Action<string> log = text => download.AppendLog(HideUserFolder(text));
                         Action<string> setStatus = download.SetStatus;
                         Action<double> setProgress = download.SetProgress;
                         Action<bool> setIsIndeterminate = download.SetIsIndeterminate;
@@ -492,6 +492,22 @@ namespace TwitchLeecher.Services.Services
         private string GetTempDir(string downloadId)
         {
             return Path.Combine(_preferencesService.CurrentPreferences.DownloadTempFolder, downloadId);
+        }
+
+        // Keeps the user name out of logs that users paste into bug reports.
+        private static string HideUserFolder(string text)
+        {
+            string home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+
+            if (string.IsNullOrEmpty(text) || string.IsNullOrEmpty(home))
+            {
+                return text;
+            }
+
+            bool windows = OperatingSystem.IsWindows();
+
+            return text.Replace(home, windows ? "%USERPROFILE%" : "~",
+                windows ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
         }
 
         private static string GetFailureReason(string stage, AggregateException exception)
