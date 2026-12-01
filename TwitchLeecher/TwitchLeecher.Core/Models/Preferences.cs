@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Linq;
 using System.Collections.Generic;
 using System.IO;
 using System.Runtime.InteropServices;
@@ -74,6 +75,16 @@ namespace TwitchLeecher.Core.Models
         private bool _downloadDisableConversion;
 
         private bool _downloadQuickDownload;
+        private bool _scheduleEnabled;
+        private int _scheduleStartHour = 1;
+        private int _scheduleEndHour = 7;
+        private bool _scheduleIncludePaused = true;
+        private bool _schedulePauseAtEnd = true;
+        private bool _autoDownloadEnabled;
+        private int _autoDownloadInterval;
+        private string _autoDownloadChannels;
+        private bool _autoDownloadClips;
+        private int _autoDownloadClipMinViews;
 
         private bool _miscUseExternalPlayer;
 
@@ -256,6 +267,79 @@ namespace TwitchLeecher.Core.Models
             set { SetProperty(ref _downloadDisableConversion, value); }
         }
 
+        // off-peak schedule: watched-search finds wait for this window (see DownloadSchedule)
+        public bool ScheduleEnabled
+        {
+            get { return _scheduleEnabled; }
+            set { SetProperty(ref _scheduleEnabled, value); }
+        }
+
+        public int ScheduleStartHour
+        {
+            get { return _scheduleStartHour; }
+            set { SetProperty(ref _scheduleStartHour, Math.Clamp(value, 0, 23)); }
+        }
+
+        public int ScheduleEndHour
+        {
+            get { return _scheduleEndHour; }
+            set { SetProperty(ref _scheduleEndHour, Math.Clamp(value, 0, 23)); }
+        }
+
+        // also start downloads the user paused when the window opens
+        public bool ScheduleIncludePaused
+        {
+            get { return _scheduleIncludePaused; }
+            set { SetProperty(ref _scheduleIncludePaused, value); }
+        }
+
+        // pause what the schedule started when the window closes
+        public bool SchedulePauseAtEnd
+        {
+            get { return _schedulePauseAtEnd; }
+            set { SetProperty(ref _schedulePauseAtEnd, value); }
+        }
+
+        public bool AutoDownloadEnabled
+        {
+            get { return _autoDownloadEnabled; }
+            set { SetProperty(ref _autoDownloadEnabled, value); }
+        }
+
+        // minutes between channel checks
+        public int AutoDownloadInterval
+        {
+            get { return _autoDownloadInterval; }
+            set { SetProperty(ref _autoDownloadInterval, value); }
+        }
+
+        // channel names separated by commas, semicolons or spaces
+        public string AutoDownloadChannels
+        {
+            get { return _autoDownloadChannels; }
+            set { SetProperty(ref _autoDownloadChannels, value); }
+        }
+
+        public bool AutoDownloadClips
+        {
+            get { return _autoDownloadClips; }
+            set { SetProperty(ref _autoDownloadClips, value); }
+        }
+
+        public int AutoDownloadClipMinViews
+        {
+            get { return _autoDownloadClipMinViews; }
+            set { SetProperty(ref _autoDownloadClipMinViews, value); }
+        }
+
+        public string[] GetAutoDownloadChannels()
+        {
+            return (_autoDownloadChannels ?? string.Empty)
+                .Split(new[] { ',', ';', ' ', '\t', '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToArray();
+        }
+
         public bool DownloadQuickDownload
         {
             get { return _downloadQuickDownload; }
@@ -332,6 +416,26 @@ namespace TwitchLeecher.Core.Models
                 }
             }
 
+            currentProperty = nameof(AutoDownloadInterval);
+
+            if (string.IsNullOrWhiteSpace(propertyName) || propertyName == currentProperty)
+            {
+                if (_autoDownloadInterval < 5 || _autoDownloadInterval > 1440)
+                {
+                    AddError(currentProperty, "Value has to be between 5 and 1440!");
+                }
+            }
+
+            currentProperty = nameof(AutoDownloadClipMinViews);
+
+            if (string.IsNullOrWhiteSpace(propertyName) || propertyName == currentProperty)
+            {
+                if (_autoDownloadClipMinViews < 0)
+                {
+                    AddError(currentProperty, "Value cannot be negative!");
+                }
+            }
+
             currentProperty = nameof(DownloadTempFolder);
 
             if (string.IsNullOrWhiteSpace(propertyName) || propertyName == currentProperty)
@@ -402,6 +506,16 @@ namespace TwitchLeecher.Core.Models
                 DownloadKeepTsOnFailure = DownloadKeepTsOnFailure,
                 DownloadDisableConversion = DownloadDisableConversion,
                 DownloadQuickDownload = DownloadQuickDownload,
+                ScheduleEnabled = ScheduleEnabled,
+                ScheduleStartHour = ScheduleStartHour,
+                ScheduleEndHour = ScheduleEndHour,
+                ScheduleIncludePaused = ScheduleIncludePaused,
+                SchedulePauseAtEnd = SchedulePauseAtEnd,
+                AutoDownloadEnabled = AutoDownloadEnabled,
+                AutoDownloadInterval = AutoDownloadInterval,
+                AutoDownloadChannels = AutoDownloadChannels,
+                AutoDownloadClips = AutoDownloadClips,
+                AutoDownloadClipMinViews = AutoDownloadClipMinViews,
                 Theme = Theme,
                 MaxConnectionCount = MaxConnectionCount
             };

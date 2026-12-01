@@ -16,6 +16,8 @@ namespace TwitchLeecher.Gui.Modules
             Bind<INavigationService>().To<NavigationService>().InSingletonScope();
             Bind<INotificationService>().To<NotificationService>().InSingletonScope();
             Bind<ISearchService>().To<SearchService>().InSingletonScope();
+            Bind<IAutoDownloadService>().To<AutoDownloadService>().InSingletonScope();
+            Bind<IScheduleService>().To<ScheduleService>().InSingletonScope();
             // one instance, shown in the right-hand pane of the Search page (keeps sort, selection and scroll)
             Bind<SearchResultViewModel>().ToSelf().InSingletonScope();
         }

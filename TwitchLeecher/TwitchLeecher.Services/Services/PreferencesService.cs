@@ -55,6 +55,12 @@ namespace TwitchLeecher.Services.Services
         private const string DOWNLOAD_KEEPTSONFAILURE_EL = "KeepTsOnFailure";
         private const string DOWNLOAD_DISABLECONVERSION_EL = "DisableConversion";
         private const string DOWNLOAD_QUICKDOWNLOAD_EL = "QuickDownload";
+        private const string AUTODOWNLOAD_EL = "AutoDownload";
+        private const string AUTODOWNLOAD_ENABLED_EL = "Enabled";
+        private const string AUTODOWNLOAD_INTERVAL_EL = "Interval";
+        private const string AUTODOWNLOAD_CHANNELS_EL = "Channels";
+        private const string AUTODOWNLOAD_CLIPS_EL = "Clips";
+        private const string AUTODOWNLOAD_CLIPMINVIEWS_EL = "ClipMinViews";
 
         private const string MISC_EL = "Misc";
         private const string MISC_USEEXTERNALPLAYER_EL = "UseExternalPlayer";
@@ -158,6 +164,9 @@ namespace TwitchLeecher.Services.Services
 
                 XElement miscEl = new XElement(MISC_EL);
                 preferencesEl.Add(miscEl);
+
+                XElement autoDownloadEl = new XElement(AUTODOWNLOAD_EL);
+                preferencesEl.Add(autoDownloadEl);
 
                 // Application
                 XElement appCheckForUpdatesEl = new XElement(APP_CHECKFORUPDATES_EL);
@@ -274,6 +283,19 @@ namespace TwitchLeecher.Services.Services
                 XElement downloadQuickDownloadEl = new XElement(DOWNLOAD_QUICKDOWNLOAD_EL);
                 downloadQuickDownloadEl.SetValue(preferences.DownloadQuickDownload);
                 downloadEl.Add(downloadQuickDownloadEl);
+
+                downloadEl.Add(new XElement("ScheduleEnabled", preferences.ScheduleEnabled));
+                downloadEl.Add(new XElement("ScheduleStartHour", preferences.ScheduleStartHour));
+                downloadEl.Add(new XElement("ScheduleEndHour", preferences.ScheduleEndHour));
+                downloadEl.Add(new XElement("ScheduleIncludePaused", preferences.ScheduleIncludePaused));
+                downloadEl.Add(new XElement("SchedulePauseAtEnd", preferences.SchedulePauseAtEnd));
+
+                // Auto download
+                autoDownloadEl.Add(new XElement(AUTODOWNLOAD_ENABLED_EL, preferences.AutoDownloadEnabled));
+                autoDownloadEl.Add(new XElement(AUTODOWNLOAD_INTERVAL_EL, preferences.AutoDownloadInterval));
+                autoDownloadEl.Add(new XElement(AUTODOWNLOAD_CHANNELS_EL, preferences.AutoDownloadChannels ?? string.Empty));
+                autoDownloadEl.Add(new XElement(AUTODOWNLOAD_CLIPS_EL, preferences.AutoDownloadClips));
+                autoDownloadEl.Add(new XElement(AUTODOWNLOAD_CLIPMINVIEWS_EL, preferences.AutoDownloadClipMinViews));
 
                 // Miscellanious
                 XElement miscUseExternalPlayerEl = new XElement(MISC_USEEXTERNALPLAYER_EL);
@@ -698,6 +720,76 @@ namespace TwitchLeecher.Services.Services
                                 }
                             }
 
+                            XElement scheduleEnabledEl = downloadEl.Element("ScheduleEnabled");
+
+                            if (scheduleEnabledEl != null)
+                            {
+                                try
+                                {
+                                    preferences.ScheduleEnabled = scheduleEnabledEl.GetValueAsBool();
+                                }
+                                catch
+                                {
+                                    // Value from config file could not be loaded, use default value
+                                }
+                            }
+
+                            XElement scheduleStartHourEl = downloadEl.Element("ScheduleStartHour");
+
+                            if (scheduleStartHourEl != null)
+                            {
+                                try
+                                {
+                                    preferences.ScheduleStartHour = scheduleStartHourEl.GetValueAsInt();
+                                }
+                                catch
+                                {
+                                    // Value from config file could not be loaded, use default value
+                                }
+                            }
+
+                            XElement scheduleEndHourEl = downloadEl.Element("ScheduleEndHour");
+
+                            if (scheduleEndHourEl != null)
+                            {
+                                try
+                                {
+                                    preferences.ScheduleEndHour = scheduleEndHourEl.GetValueAsInt();
+                                }
+                                catch
+                                {
+                                    // Value from config file could not be loaded, use default value
+                                }
+                            }
+
+                            XElement scheduleIncludePausedEl = downloadEl.Element("ScheduleIncludePaused");
+
+                            if (scheduleIncludePausedEl != null)
+                            {
+                                try
+                                {
+                                    preferences.ScheduleIncludePaused = scheduleIncludePausedEl.GetValueAsBool();
+                                }
+                                catch
+                                {
+                                    // Value from config file could not be loaded, use default value
+                                }
+                            }
+
+                            XElement schedulePauseAtEndEl = downloadEl.Element("SchedulePauseAtEnd");
+
+                            if (schedulePauseAtEndEl != null)
+                            {
+                                try
+                                {
+                                    preferences.SchedulePauseAtEnd = schedulePauseAtEndEl.GetValueAsBool();
+                                }
+                                catch
+                                {
+                                    // Value from config file could not be loaded, use default value
+                                }
+                            }
+
                             XElement downloadQuickDownloadEl = downloadEl.Element(DOWNLOAD_QUICKDOWNLOAD_EL);
 
                             if (downloadQuickDownloadEl != null)
@@ -711,6 +803,18 @@ namespace TwitchLeecher.Services.Services
                                     // Value from config file could not be loaded, use default value
                                 }
                             }
+                        }
+
+                        XElement autoDownloadEl = preferencesEl.Element(AUTODOWNLOAD_EL);
+
+                        if (autoDownloadEl != null)
+                        {
+                            // each value on its own so one bad entry keeps the others; a bad value keeps the default
+                            try { preferences.AutoDownloadEnabled = autoDownloadEl.Element(AUTODOWNLOAD_ENABLED_EL).GetValueAsBool(); } catch { }
+                            try { preferences.AutoDownloadInterval = autoDownloadEl.Element(AUTODOWNLOAD_INTERVAL_EL).GetValueAsInt(); } catch { }
+                            try { preferences.AutoDownloadChannels = autoDownloadEl.Element(AUTODOWNLOAD_CHANNELS_EL).GetValueAsString(); } catch { }
+                            try { preferences.AutoDownloadClips = autoDownloadEl.Element(AUTODOWNLOAD_CLIPS_EL).GetValueAsBool(); } catch { }
+                            try { preferences.AutoDownloadClipMinViews = autoDownloadEl.Element(AUTODOWNLOAD_CLIPMINVIEWS_EL).GetValueAsInt(); } catch { }
                         }
 
                         XElement miscEl = preferencesEl.Element(MISC_EL);
@@ -779,6 +883,16 @@ namespace TwitchLeecher.Services.Services
                 DownloadKeepTsOnFailure = true,
                 DownloadDisableConversion = false,
                 DownloadQuickDownload = false,
+                ScheduleEnabled = false,
+                ScheduleStartHour = 1,
+                ScheduleEndHour = 7,
+                ScheduleIncludePaused = true,
+                SchedulePauseAtEnd = true,
+                AutoDownloadEnabled = false,
+                AutoDownloadInterval = 15,
+                AutoDownloadChannels = null,
+                AutoDownloadClips = false,
+                AutoDownloadClipMinViews = 100,
                 MiscUseExternalPlayer = false,
                 MiscExternalPlayer = null,
                 MaxConnectionCount = 10,

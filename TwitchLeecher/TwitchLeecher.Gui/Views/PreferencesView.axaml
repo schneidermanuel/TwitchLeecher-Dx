@@ -3,6 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:converters="clr-namespace:TwitchLeecher.Gui.Converters"
              xmlns:viewModels="clr-namespace:TwitchLeecher.Gui.ViewModels"
+             xmlns:views="clr-namespace:TwitchLeecher.Gui.Views"
              xmlns:avalonia="https://github.com/projektanker/icons.avalonia"
              xmlns:enums="clr-namespace:TwitchLeecher.Core.Enums;assembly=TwitchLeecher.Core"
              x:DataType="viewModels:PreferencesViewModel">
@@ -329,6 +330,84 @@
                         <TextBlock Classes="h1" Text="Download" />
 
                         <StackPanel Classes="field">
+                            <TextBlock Classes="label" Text="DOWNLOAD SCHEDULE" />
+                            <CheckBox IsChecked="{Binding CurrentPreferences.ScheduleEnabled}">
+                                <TextBlock Text="Only download watched search results and paused downloads during a set time"
+                                           TextWrapping="Wrap" />
+                            </CheckBox>
+                            <StackPanel Orientation="Horizontal" Spacing="8" Margin="24,0,0,0"
+                                        IsEnabled="{Binding CurrentPreferences.ScheduleEnabled}">
+                                <TextBlock Text="From" VerticalAlignment="Center" />
+                                <ComboBox SelectedIndex="{Binding CurrentPreferences.ScheduleStartHour}" MinWidth="90"
+                                          AutomationProperties.Name="Schedule start">
+                                    <ComboBoxItem Content="00:00" />
+                                    <ComboBoxItem Content="01:00" />
+                                    <ComboBoxItem Content="02:00" />
+                                    <ComboBoxItem Content="03:00" />
+                                    <ComboBoxItem Content="04:00" />
+                                    <ComboBoxItem Content="05:00" />
+                                    <ComboBoxItem Content="06:00" />
+                                    <ComboBoxItem Content="07:00" />
+                                    <ComboBoxItem Content="08:00" />
+                                    <ComboBoxItem Content="09:00" />
+                                    <ComboBoxItem Content="10:00" />
+                                    <ComboBoxItem Content="11:00" />
+                                    <ComboBoxItem Content="12:00" />
+                                    <ComboBoxItem Content="13:00" />
+                                    <ComboBoxItem Content="14:00" />
+                                    <ComboBoxItem Content="15:00" />
+                                    <ComboBoxItem Content="16:00" />
+                                    <ComboBoxItem Content="17:00" />
+                                    <ComboBoxItem Content="18:00" />
+                                    <ComboBoxItem Content="19:00" />
+                                    <ComboBoxItem Content="20:00" />
+                                    <ComboBoxItem Content="21:00" />
+                                    <ComboBoxItem Content="22:00" />
+                                    <ComboBoxItem Content="23:00" />
+                                </ComboBox>
+                                <TextBlock Text="to" VerticalAlignment="Center" />
+                                <ComboBox SelectedIndex="{Binding CurrentPreferences.ScheduleEndHour}" MinWidth="90"
+                                          AutomationProperties.Name="Schedule end">
+                                    <ComboBoxItem Content="00:00" />
+                                    <ComboBoxItem Content="01:00" />
+                                    <ComboBoxItem Content="02:00" />
+                                    <ComboBoxItem Content="03:00" />
+                                    <ComboBoxItem Content="04:00" />
+                                    <ComboBoxItem Content="05:00" />
+                                    <ComboBoxItem Content="06:00" />
+                                    <ComboBoxItem Content="07:00" />
+                                    <ComboBoxItem Content="08:00" />
+                                    <ComboBoxItem Content="09:00" />
+                                    <ComboBoxItem Content="10:00" />
+                                    <ComboBoxItem Content="11:00" />
+                                    <ComboBoxItem Content="12:00" />
+                                    <ComboBoxItem Content="13:00" />
+                                    <ComboBoxItem Content="14:00" />
+                                    <ComboBoxItem Content="15:00" />
+                                    <ComboBoxItem Content="16:00" />
+                                    <ComboBoxItem Content="17:00" />
+                                    <ComboBoxItem Content="18:00" />
+                                    <ComboBoxItem Content="19:00" />
+                                    <ComboBoxItem Content="20:00" />
+                                    <ComboBoxItem Content="21:00" />
+                                    <ComboBoxItem Content="22:00" />
+                                    <ComboBoxItem Content="23:00" />
+                                </ComboBox>
+                            </StackPanel>
+                            <CheckBox IsChecked="{Binding CurrentPreferences.ScheduleIncludePaused}" Margin="24,0,0,0"
+                                      IsEnabled="{Binding CurrentPreferences.ScheduleEnabled}">
+                                <TextBlock Text="Also start downloads I paused" />
+                            </CheckBox>
+                            <CheckBox IsChecked="{Binding CurrentPreferences.SchedulePauseAtEnd}" Margin="24,0,0,0"
+                                      IsEnabled="{Binding CurrentPreferences.ScheduleEnabled}">
+                                <StackPanel>
+                                    <TextBlock Text="Pause them again when the time is up" />
+                                    <TextBlock Classes="sub" Text="They carry on from where they stopped next time" />
+                                </StackPanel>
+                            </CheckBox>
+                        </StackPanel>
+
+                        <StackPanel Classes="field">
                             <TextBlock Classes="label" Text="DOWNLOAD FOLDER" />
                             <Grid ColumnDefinitions="*,6,Auto">
                                 <TextBox Grid.Column="0" IsReadOnly="True"
@@ -533,6 +612,11 @@
                                        Text="More can be faster but may crash on some networks.&#10;Try 10; drop to 3 if downloads crash. Over 15 is not recommended." />
                         </StackPanel>
                     </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+            <TabItem Header="Watched Searches">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <views:WatchedSearchesView DataContext="{Binding WatchedSearches}" />
                 </ScrollViewer>
             </TabItem>
         </TabControl>
