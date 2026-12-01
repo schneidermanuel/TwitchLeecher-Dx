@@ -319,6 +319,23 @@ namespace TwitchLeecher.Services.Services
                             warnings.AddRange(downloadWarnings);
                             warnings.AddRange(processingWarnings);
 
+                            bool compress = downloadParams.Compress ??
+                                            _preferencesService.CurrentPreferences.DownloadCompress;
+
+                            if (compress && downloadParams.CanCompress)
+                            {
+                                cancellationToken.ThrowIfCancellationRequested();
+                                string compressWarning = _processingService.CompressVideo(log, setStatus, setProgress,
+                                    setIsIndeterminate, outputFile, downloadParams.CroppedLength,
+                                    _preferencesService.CurrentPreferences.DownloadCompressLevel,
+                                    _preferencesService.CurrentPreferences.DownloadCompressEncoder, cancellationToken);
+
+                                if (compressWarning != null)
+                                {
+                                    warnings.Add(compressWarning);
+                                }
+                            }
+
                             if (downloadParams.SaveVodInfo)
                             {
                                 cancellationToken.ThrowIfCancellationRequested();
