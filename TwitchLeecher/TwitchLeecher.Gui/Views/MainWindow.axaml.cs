@@ -2,11 +2,13 @@
 using Avalonia.Controls;
 using Avalonia.Threading;
 using TwitchLeecher.Core.Constants;
+using TwitchLeecher.Core.Events;
 using TwitchLeecher.Core.Models;
 using TwitchLeecher.Gui.Interfaces;
 using TwitchLeecher.Gui.ViewModels;
 using TwitchLeecher.Services.Interfaces;
 using TwitchLeecher.Shared.Communication;
+using TwitchLeecher.Shared.Events;
 
 namespace TwitchLeecher.Gui.Views
 {
@@ -31,11 +33,16 @@ namespace TwitchLeecher.Gui.Views
             MainWindowVM viewModel,
             IDialogService dialogService,
             IRuntimeDataService runtimeDataService,
-            IPreferencesService preferencesService)
+            IPreferencesService preferencesService,
+            IEventAggregator eventAggregator)
         {
             _dialogService = dialogService;
             _runtimeDataService = runtimeDataService;
             _preferencesService = preferencesService;
+
+            // the login callback may arrive in the browser, so pull the app back in front afterwards
+            eventAggregator.GetEvent<AuthResultEvent>().Subscribe(OnSignedIn);
+            eventAggregator.GetEvent<SubOnlyAuthChangedEvent>().Subscribe(OnSignedIn);
 
             _namedPipeManager = new NamedPipeManager(Constants.PipeName);
             _namedPipeManager.OnMessage += OnPipeMessage;
@@ -135,9 +142,18 @@ namespace TwitchLeecher.Gui.Views
             }
         }
 
+        private void OnSignedIn(bool signedIn)
+        {
+            if (signedIn)
+            {
+                BringToFront();
+            }
+        }
+
+        // safe to call from any thread; also used by the tray icon
         public void BringToFront()
         {
-            Dispatcher.UIThread.Invoke(() =>
+            Dispatcher.UIThread.Post(() =>
             {
                 // the window may be hidden in the tray
                 Show();
