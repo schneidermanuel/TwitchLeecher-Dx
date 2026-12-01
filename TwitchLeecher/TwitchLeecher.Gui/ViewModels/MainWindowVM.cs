@@ -501,6 +501,8 @@ namespace TwitchLeecher.Gui.ViewModels
 
         private void ShowSearchOnStart()
         {
+            _downloadService.Restore();
+
             _navigationService.ShowSearch();
             SearchOnStartup();
         }

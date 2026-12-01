@@ -141,6 +141,12 @@ namespace TwitchLeecher.Core.Models
             }
         }
 
+        // set when a watched search queued it; Downloads tags these items WATCHED
+        public bool FromWatchedSearch { get; set; }
+
+        // waiting (paused) for the off-peak schedule window; cleared when it starts
+        public bool WaitForSchedule { get; set; }
+
         // also save the VOD details as <video>.info.json (#50)
         public bool SaveVodInfo
         {
