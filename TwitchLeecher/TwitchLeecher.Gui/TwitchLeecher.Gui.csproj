@@ -126,6 +126,7 @@
         <AdditionalFiles Include="Views\SearchView.axaml" />
         <AdditionalFiles Include="Views\SubOnlyView.axaml" />
         <AdditionalFiles Include="Views\UpdateInfoView.axaml" />
+        <AdditionalFiles Include="Views\WatchedSearchesView.axaml" />
     </ItemGroup>
 
 

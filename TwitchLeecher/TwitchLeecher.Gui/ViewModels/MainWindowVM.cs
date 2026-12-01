@@ -47,6 +47,8 @@ namespace TwitchLeecher.Gui.ViewModels
         private readonly IPreferencesService _preferencesService;
         private readonly IUpdateService _updateService;
         private readonly IApiService _apiService;
+        private readonly IAutoDownloadService _autoDownloadService;
+        private readonly IScheduleService _scheduleService;
 
         private ICommand _showSearchCommand;
         private ICommand _showDownloadsCommand;
@@ -76,7 +78,9 @@ namespace TwitchLeecher.Gui.ViewModels
             ISearchService searchService,
             IPreferencesService preferencesService,
             IUpdateService updateService,
-            IApiService apiService)
+            IApiService apiService,
+            IAutoDownloadService autoDownloadService,
+            IScheduleService scheduleService)
         {
             AssemblyUtil au = AssemblyUtil.Get;
 
@@ -93,6 +97,8 @@ namespace TwitchLeecher.Gui.ViewModels
             _preferencesService = preferencesService;
             _updateService = updateService;
             _apiService = apiService;
+            _autoDownloadService = autoDownloadService;
+            _scheduleService = scheduleService;
 
             _commandLockObject = new object();
 
@@ -502,6 +508,10 @@ namespace TwitchLeecher.Gui.ViewModels
         private void ShowSearchOnStart()
         {
             _downloadService.Restore();
+
+            // signed in now, so the Twitch API works; the loop itself waits for the setting to be on
+            _autoDownloadService.Start();
+            _scheduleService.Start();
 
             _navigationService.ShowSearch();
             SearchOnStartup();

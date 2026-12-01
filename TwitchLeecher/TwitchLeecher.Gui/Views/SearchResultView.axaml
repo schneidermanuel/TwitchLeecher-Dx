@@ -106,7 +106,7 @@
             <Setter Property="Opacity" Value="1" />
         </Style>
         <!-- The toolbar stays on ONE row. As the pane narrows it shrinks in stages (classes set from SizeChanged):
-             tight  = Hide downloaded loses its text (the tooltips still name them)
+             tight  = Watch and Hide downloaded lose their text (the tooltips still name them)
              tiny   = the summary goes and the title and sort box get smaller -->
         <Style Selector="Grid.toolbar TextBlock.collapsible">
             <Setter Property="Padding" Value="6,0,0,0" />
@@ -219,6 +219,16 @@
                 </Grid>
 
                 <StackPanel x:Name="ToolbarControls" Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button Classes="outline" Height="30" Padding="10,0" Margin="0,0,12,0"
+                            VerticalAlignment="Center" IsVisible="{Binding IsChannelSearch}"
+                            Command="{Binding WatchSearchCommand}"
+                            ToolTip.Tip="Check this search for new videos and download them automatically"
+                            AutomationProperties.Name="Watch this search">
+                        <StackPanel Orientation="Horizontal" Spacing="0">
+                            <avalonia:Icon Value="fa-solid fa-eye" />
+                            <TextBlock Classes="collapsible" Text="Watch this search" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
                     <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,0,12,0" VerticalAlignment="Center"
                                 ToolTip.Tip="Hide videos already saved in your download folder">
                         <TextBlock Classes="collapsible" Text="Hide downloaded" FontSize="13" VerticalAlignment="Center"

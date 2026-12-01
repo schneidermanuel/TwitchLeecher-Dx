@@ -226,12 +226,21 @@ namespace TwitchLeecher.Core.Models
         {
             get
             {
+                string chip;
+
                 switch (DownloadState)
                 {
-                    case DownloadState.CompletedWithWarning: return "DONE · WARNINGS";
-                    case DownloadState.Error: return "FAILED";
-                    default: return DownloadState.ToString().ToUpperInvariant();
+                    case DownloadState.CompletedWithWarning: chip = "DONE · WARNINGS"; break;
+                    case DownloadState.Error: chip = "FAILED"; break;
+                    default: chip = DownloadState.ToString().ToUpperInvariant(); break;
                 }
+
+                if (DownloadState == DownloadState.Paused && DownloadParams.WaitForSchedule)
+                {
+                    chip = "SCHEDULED";
+                }
+
+                return DownloadParams.FromWatchedSearch ? chip + " · WATCHED" : chip;
             }
         }
 
@@ -290,9 +299,16 @@ namespace TwitchLeecher.Core.Models
                         return string.Empty;
 
                     case DownloadState.Paused:
+                        if (DownloadParams.WaitForSchedule)
+                        {
+                            return "Waits for the download schedule";
+                        }
+
                         return BytesDownloaded > 0
                             ? "Paused at " + Progress.ToString("0") + "%"
-                            : "Paused, waiting for you";
+                            : DownloadParams.FromWatchedSearch
+                                ? "Found by a watched search, waiting for you"
+                                : "Paused, waiting for you";
 
                     case DownloadState.Done:
                         return "Saved to " + DownloadParams.Folder;

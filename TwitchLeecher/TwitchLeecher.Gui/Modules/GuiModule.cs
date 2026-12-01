@@ -16,6 +16,8 @@ namespace TwitchLeecher.Gui.Modules
             services.AddSingleton<INavigationService, NavigationService>();
             services.AddSingleton<INotificationService, NotificationService>();
             services.AddSingleton<ISearchService, SearchService>();
+            services.AddSingleton<IAutoDownloadService, AutoDownloadService>();
+            services.AddSingleton<IScheduleService, ScheduleService>();
 
             // pages and dialogs: a new instance each time, as before
             services.AddTransient<AuthViewModel>();
@@ -28,6 +30,7 @@ namespace TwitchLeecher.Gui.Modules
             services.AddTransient<SearchViewModel>();
             services.AddTransient<SubOnlyViewModel>();
             services.AddTransient<UpdateInfoViewModel>();
+            services.AddTransient<WatchedSearchesViewModel>();
             // one instance, shown in the right-hand pane of the Search page (keeps sort, selection and scroll)
             services.AddSingleton<SearchResultViewModel>();
         }
