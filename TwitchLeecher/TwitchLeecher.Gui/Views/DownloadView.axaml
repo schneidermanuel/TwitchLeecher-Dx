@@ -4,6 +4,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:viewModels="clr-namespace:TwitchLeecher.Gui.ViewModels"
              xmlns:controls="clr-namespace:TwitchLeecher.Gui.Controls"
+             xmlns:avalonia="https://github.com/projektanker/icons.avalonia"
              x:DataType="viewModels:DownloadViewModel">
     <Design.DataContext>
         <viewModels:DownloadViewModel />
@@ -46,6 +47,17 @@
         </Style>
         <Style Selector="Button:pointerover /template/ ContentPresenter#PART_ContentPresenter">
             <Setter Property="Background" Value="{DynamicResource DividerBrush}" />
+        </Style>
+        <!-- placeholder while the preview pictures load: a soft pulse -->
+        <Style Selector="Border.skeleton">
+            <Setter Property="Background" Value="{DynamicResource DividerBrush}" />
+            <Style.Animations>
+                <Animation Duration="0:0:1.3" IterationCount="Infinite" Easing="SineEaseInOut">
+                    <KeyFrame Cue="0%"><Setter Property="Opacity" Value="0.35" /></KeyFrame>
+                    <KeyFrame Cue="50%"><Setter Property="Opacity" Value="0.9" /></KeyFrame>
+                    <KeyFrame Cue="100%"><Setter Property="Opacity" Value="0.35" /></KeyFrame>
+                </Animation>
+            </Style.Animations>
         </Style>
         <Style Selector="Button.primary">
             <Setter Property="Background" Value="{DynamicResource AccentBrush}" />
@@ -114,7 +126,12 @@
                 <Border DockPanel.Dock="Bottom" Padding="20,14" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,1,0,0">
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
                         <Button Content="Cancel" Command="{Binding CancelCommand}" IsCancel="True" />
-                        <Button Classes="primary" Content="⤓ Download" Command="{Binding DownloadCommand}" />
+                        <Button Classes="primary" Command="{Binding DownloadCommand}" AutomationProperties.Name="Download">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <avalonia:Icon Value="fa-solid fa-download" />
+                                <TextBlock Text="Download" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Button>
                     </StackPanel>
                 </Border>
 
@@ -161,10 +178,11 @@
                     <StackPanel Spacing="8" IsVisible="{Binding DownloadParams.CanCrop}">
                         <TextBlock Classes="label" Text="PART TO DOWNLOAD" Margin="0" />
 
-                        <Grid ColumnDefinitions="*,10,*" IsVisible="{Binding HasPreviews}">
+                        <Grid ColumnDefinitions="*,10,*" IsVisible="{Binding ShowPreviewArea}">
                             <Border Grid.Column="0" Height="140" CornerRadius="6" BorderBrush="{DynamicResource AccentBrush}"
                                     BorderThickness="2" Background="{DynamicResource InputBackgroundBrush}" ClipToBounds="True">
                                 <Panel>
+                                    <Border Classes="skeleton" IsVisible="{Binding PreviewsLoading}" />
                                     <Image Source="{Binding StartPreview}" Stretch="UniformToFill" />
                                     <Border Classes="timecode" HorizontalAlignment="Left" VerticalAlignment="Top">
                                         <TextBlock Text="START" FontSize="12" FontWeight="Bold" />
@@ -177,6 +195,7 @@
                             <Border Grid.Column="2" Height="140" CornerRadius="6" BorderBrush="{DynamicResource AccentBrush}"
                                     BorderThickness="2" Background="{DynamicResource InputBackgroundBrush}" ClipToBounds="True">
                                 <Panel>
+                                    <Border Classes="skeleton" IsVisible="{Binding PreviewsLoading}" />
                                     <Image Source="{Binding EndPreview}" Stretch="UniformToFill" />
                                     <Border Classes="timecode" HorizontalAlignment="Left" VerticalAlignment="Top">
                                         <TextBlock Text="END" FontSize="12" FontWeight="Bold" />

@@ -105,6 +105,62 @@
         <Style Selector="Button.thumb:pointerover Border.playOverlay">
             <Setter Property="Opacity" Value="1" />
         </Style>
+        <!-- The toolbar stays on ONE row. As the pane narrows it shrinks in stages (classes set from SizeChanged):
+             tight  = Hide downloaded loses its text (the tooltips still name them)
+             tiny   = the summary goes and the title and sort box get smaller -->
+        <Style Selector="Grid.toolbar TextBlock.collapsible">
+            <Setter Property="Padding" Value="6,0,0,0" />
+            <Setter Property="MaxWidth" Value="140" />
+            <Setter Property="ClipToBounds" Value="True" />
+            <Setter Property="Transitions">
+                <Transitions>
+                    <DoubleTransition Property="MaxWidth" Duration="0:0:0.22" Easing="CubicEaseOut" />
+                    <DoubleTransition Property="Opacity" Duration="0:0:0.18" />
+                </Transitions>
+            </Setter>
+        </Style>
+        <Style Selector="Grid.toolbar.tight TextBlock.collapsible">
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="MaxWidth" Value="0" />
+            <Setter Property="Opacity" Value="0" />
+        </Style>
+        <Style Selector="Grid.toolbar TextBlock.summary">
+            <Setter Property="Transitions">
+                <Transitions>
+                    <DoubleTransition Property="Opacity" Duration="0:0:0.18" />
+                </Transitions>
+            </Setter>
+        </Style>
+        <Style Selector="Grid.toolbar.tiny TextBlock.summary">
+            <Setter Property="Opacity" Value="0" />
+        </Style>
+        <Style Selector="Grid.toolbar TextBlock.title">
+            <Setter Property="MaxWidth" Value="260" />
+            <Setter Property="Transitions">
+                <Transitions>
+                    <DoubleTransition Property="MaxWidth" Duration="0:0:0.22" Easing="CubicEaseOut" />
+                </Transitions>
+            </Setter>
+        </Style>
+        <Style Selector="Grid.toolbar.tiny TextBlock.title">
+            <Setter Property="MaxWidth" Value="90" />
+        </Style>
+        <Style Selector="Grid.toolbar ComboBox.sort">
+            <Setter Property="MinWidth" Value="130" />
+            <Setter Property="Transitions">
+                <Transitions>
+                    <DoubleTransition Property="MinWidth" Duration="0:0:0.22" Easing="CubicEaseOut" />
+                </Transitions>
+            </Setter>
+        </Style>
+        <Style Selector="Grid.toolbar.tiny ComboBox.sort">
+            <Setter Property="MinWidth" Value="100" />
+        </Style>
+        <!-- "settling" is on until the first layout has picked tight/tiny, so opening the page shows the toolbar
+             already at the right size; the transitions only play when the window is resized afterwards -->
+        <Style Selector="Grid.toolbar.settling TextBlock.collapsible, Grid.toolbar.settling TextBlock.summary, Grid.toolbar.settling TextBlock.title, Grid.toolbar.settling ComboBox.sort">
+            <Setter Property="Transitions" Value="{x:Null}" />
+        </Style>
         <Style Selector="Border.card">
             <Setter Property="Background" Value="{DynamicResource CardBackgroundBrush}" />
             <Setter Property="CornerRadius" Value="8" />
@@ -135,71 +191,65 @@
         <!-- search summary bar -->
         <Border DockPanel.Dock="Top" Background="{DynamicResource PanelBackgroundBrush}" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,0,0,1"
                 Padding="16,12">
-            <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto,Auto">
-                <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                    <Border Width="28" Height="28" CornerRadius="14" ClipToBounds="True"
-                            Background="{DynamicResource ControlBorderBrush}"
-                            IsVisible="{Binding IsChannelSearch}">
-                        <Image Source="{Binding ChannelAvatar}" Stretch="UniformToFill" />
+            <!-- One row at every width: title and summary on the left, controls on the right (see the shrink stages in the styles). -->
+            <Grid x:Name="ToolbarGrid" Classes="toolbar settling" ColumnDefinitions="*,Auto">
+                <Grid Grid.Column="0" ColumnDefinitions="Auto,*" VerticalAlignment="Center" ClipToBounds="True" MinWidth="0">
+                    <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                        <Border Width="28" Height="28" CornerRadius="14" ClipToBounds="True"
+                                Background="{DynamicResource ControlBorderBrush}"
+                                IsVisible="{Binding IsChannelSearch}">
+                            <Image Source="{Binding ChannelAvatar}" Stretch="UniformToFill" />
+                        </Border>
+                        <TextBlock Classes="title" Text="{Binding SearchTitle}" FontSize="16" FontWeight="SemiBold"
+                                   TextTrimming="CharacterEllipsis"
+                                   Foreground="{DynamicResource TextPrimaryBrush}" VerticalAlignment="Center" />
+                        <Button Classes="star" Classes.fav="{Binding IsFavourite}"
+                                IsVisible="{Binding IsChannelSearch}"
+                                Command="{Binding ToggleFavouriteCommand}"
+                                ToolTip.Tip="Favourite channel"
+                                AutomationProperties.Name="Favourite channel">
+                            <Panel>
+                                <avalonia:Icon Value="fa-regular fa-star" IsVisible="{Binding !IsFavourite}" />
+                                <avalonia:Icon Value="fa-solid fa-star" IsVisible="{Binding IsFavourite}" />
+                            </Panel>
+                        </Button>
+                    </StackPanel>
+                    <TextBlock Grid.Column="1" Classes="muted summary" FontSize="13" Text="{Binding SearchSummary}" Margin="10,0"
+                               VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                </Grid>
+
+                <StackPanel x:Name="ToolbarControls" Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                    <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,0,12,0" VerticalAlignment="Center"
+                                ToolTip.Tip="Hide videos already saved in your download folder">
+                        <TextBlock Classes="collapsible" Text="Hide downloaded" FontSize="13" VerticalAlignment="Center"
+                                   Foreground="{DynamicResource TextPrimaryBrush}" />
+                        <ToggleSwitch IsChecked="{Binding HideDownloaded}" VerticalAlignment="Center" Margin="0,0,-4,0"
+                                      AutomationProperties.Name="Hide downloaded" />
+                    </StackPanel>
+                    <ComboBox Classes="sort" Height="30" FontSize="13" Margin="0,0,10,0"
+                              VerticalAlignment="Center" Background="{DynamicResource InputBackgroundBrush}" BorderBrush="{DynamicResource InputBorderBrush}" CornerRadius="6"
+                              SelectedIndex="{Binding SortIndex}" AutomationProperties.Name="Sort">
+                        <ComboBoxItem Content="Newest first" />
+                        <ComboBoxItem Content="Oldest first" />
+                        <ComboBoxItem Content="Longest" />
+                        <ComboBoxItem Content="Most viewed" />
+                    </ComboBox>
+                    <Border BorderBrush="{DynamicResource ControlBorderBrush}" BorderThickness="1" CornerRadius="6"
+                            ClipToBounds="True" VerticalAlignment="Center">
+                        <StackPanel Orientation="Horizontal">
+                            <Button Classes="toggle" Classes.active="{Binding !IsListView}"
+                                    Command="{Binding ShowGridCommand}" ToolTip.Tip="Grid view"
+                                    AutomationProperties.Name="Grid view">
+                                <avalonia:Icon Value="fa-solid fa-table-cells-large" />
+                            </Button>
+                            <Button Classes="toggle" Classes.active="{Binding IsListView}"
+                                    Command="{Binding ShowListCommand}" ToolTip.Tip="List view"
+                                    AutomationProperties.Name="List view">
+                                <avalonia:Icon Value="fa-solid fa-bars" />
+                            </Button>
+                        </StackPanel>
                     </Border>
-                    <TextBlock Text="{Binding SearchTitle}" FontSize="16" FontWeight="SemiBold"
-                               Foreground="{DynamicResource TextPrimaryBrush}" VerticalAlignment="Center" />
-                    <Button Classes="star" Classes.fav="{Binding IsFavourite}"
-                            IsVisible="{Binding IsChannelSearch}"
-                            Command="{Binding ToggleFavouriteCommand}"
-                            ToolTip.Tip="Favourite channel"
-                            AutomationProperties.Name="Favourite channel">
-                        <Panel>
-                            <avalonia:Icon Value="fa-regular fa-star" IsVisible="{Binding !IsFavourite}" />
-                            <avalonia:Icon Value="fa-solid fa-star" IsVisible="{Binding IsFavourite}" />
-                        </Panel>
-                    </Button>
                 </StackPanel>
-                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" Margin="10,0"
-                            VerticalAlignment="Center" ClipToBounds="True">
-                    <TextBlock Classes="muted" FontSize="13" Text="{Binding SearchSummary}"
-                               VerticalAlignment="Center" />
-                </StackPanel>
-                <Button Grid.Column="2" Classes="outline" Height="30" Padding="10,0" Margin="0,0,14,0"
-                        VerticalAlignment="Center" IsVisible="{Binding IsChannelSearch}"
-                        Command="{Binding WatchSearchCommand}"
-                        ToolTip.Tip="Check this search for new videos and download them automatically"
-                        AutomationProperties.Name="Watch this search">
-                    <StackPanel Orientation="Horizontal" Spacing="6">
-                        <avalonia:Icon Value="fa-solid fa-eye" />
-                        <TextBlock Text="Watch this search" VerticalAlignment="Center" />
-                    </StackPanel>
-                </Button>
-                <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="8" Margin="0,0,14,0" VerticalAlignment="Center"
-                            ToolTip.Tip="Hide videos already saved in your download folder">
-                    <ToggleSwitch IsChecked="{Binding HideDownloaded}" VerticalAlignment="Center"
-                                  AutomationProperties.Name="Hide downloaded" />
-                    <TextBlock Text="Hide downloaded" FontSize="13" VerticalAlignment="Center"
-                               Foreground="{DynamicResource TextPrimaryBrush}" />
-                </StackPanel>
-                <ComboBox Grid.Column="4" Height="30" MinWidth="130" FontSize="13" Margin="0,0,10,0"
-                          VerticalAlignment="Center" Background="{DynamicResource InputBackgroundBrush}" BorderBrush="{DynamicResource InputBorderBrush}" CornerRadius="6"
-                          SelectedIndex="{Binding SortIndex}" AutomationProperties.Name="Sort">
-                    <ComboBoxItem Content="Newest first" />
-                    <ComboBoxItem Content="Oldest first" />
-                    <ComboBoxItem Content="Longest" />
-                    <ComboBoxItem Content="Most viewed" />
-                </ComboBox>
-                <Border Grid.Column="5" BorderBrush="{DynamicResource ControlBorderBrush}" BorderThickness="1" CornerRadius="6"
-                        ClipToBounds="True" VerticalAlignment="Center">
-                    <StackPanel Orientation="Horizontal">
-                        <Button Classes="toggle" Classes.active="{Binding !IsListView}"
-                                Command="{Binding ShowGridCommand}" ToolTip.Tip="Grid view"
-                                AutomationProperties.Name="Grid view">
-                            <avalonia:Icon Value="fa-solid fa-table-cells-large" />
-                        </Button>
-                        <Button Classes="toggle" Classes.active="{Binding IsListView}"
-                                Command="{Binding ShowListCommand}" ToolTip.Tip="List view"
-                                AutomationProperties.Name="List view">
-                            <avalonia:Icon Value="fa-solid fa-bars" />
-                        </Button>
-                    </StackPanel>
-                </Border>
             </Grid>
         </Border>
 
