@@ -299,6 +299,10 @@
                     <RowDefinition SharedSizeGroup="r1" />
                     <RowDefinition Height="10" />
                     <RowDefinition SharedSizeGroup="r1" />
+                    <RowDefinition Height="10" />
+                    <RowDefinition SharedSizeGroup="r1" />
+                    <RowDefinition Height="10" />
+                    <RowDefinition SharedSizeGroup="r1" />
                 </Grid.RowDefinitions>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" SharedSizeGroup="g2" />
@@ -601,6 +605,12 @@
                         </ToolTip>
                     </ToolTip.Tip>
                 </avalonia:Icon>
+                <CheckBox Grid.Row="18" Grid.Column="2"
+                          IsChecked="{Binding CurrentPreferences.DownloadChatRealTime}"
+                          Content="Text chat: show the time each message was sent"
+                          VerticalAlignment="Center"
+                          HorizontalAlignment="Left"
+                          ToolTip.Tip="Date and time of day in .chat.txt, instead of the time into the video" />
             </Grid>
 
             <Border Grid.Row="6" Margin="0, 20, 0, 10" Padding="0,0,0,5" BorderThickness="0,0,0,1">

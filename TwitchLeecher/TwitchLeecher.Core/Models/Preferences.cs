@@ -62,6 +62,7 @@ namespace TwitchLeecher.Core.Models
         private bool _downloadRemoveCompleted;
 
         private bool _downloadKeepTsOnFailure;
+        private bool _downloadChatRealTime;
 
         private bool _downloadDisableConversion;
 
@@ -212,6 +213,13 @@ namespace TwitchLeecher.Core.Models
         }
 
         // keep the unconverted .ts when the mp4/mkv conversion fails (#49)
+        // .chat.txt timestamps: the time of day each message was sent, instead of the time into the video
+        public bool DownloadChatRealTime
+        {
+            get { return _downloadChatRealTime; }
+            set { SetProperty(ref _downloadChatRealTime, value); }
+        }
+
         public bool DownloadKeepTsOnFailure
         {
             get { return _downloadKeepTsOnFailure; }
@@ -364,6 +372,7 @@ namespace TwitchLeecher.Core.Models
                 DownloadSubfoldersForFav = DownloadSubfoldersForFav,
                 DownloadRemoveCompleted = DownloadRemoveCompleted,
                 DownloadKeepTsOnFailure = DownloadKeepTsOnFailure,
+                DownloadChatRealTime = DownloadChatRealTime,
                 DownloadDisableConversion = DownloadDisableConversion,
                 DownloadQuickDownload = DownloadQuickDownload,
                 Theme = Theme,
