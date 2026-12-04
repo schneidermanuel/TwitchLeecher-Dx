@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Threading;
 using System.Threading.Tasks;
 using Avalonia.Media.Imaging;
 using TwitchLeecher.Shared.Extensions;
@@ -60,6 +61,72 @@ namespace TwitchLeecher.Core.Models
             set { SetProperty(ref _isSelected, value); }
         }
 
+        private bool _isQueued;
+
+        // search results badges, set by the results view model
+        public bool IsQueued
+        {
+            get { return _isQueued; }
+            set { SetProperty(ref _isQueued, value); }
+        }
+
+        private bool _isDownloaded;
+
+        public bool IsDownloaded
+        {
+            get { return _isDownloaded; }
+            set { SetProperty(ref _isDownloaded, value); }
+        }
+
+        // Set by the API service for VODs: asks Twitch whether the VOD is locked for the current login
+        // (sub-only and the user may not watch all of it). Run once, when a card first shows the badge.
+        public Func<Task<bool>> LockedCheck { get; init; }
+
+        private bool _isLocked;
+        private int _lockedChecked;
+
+        // true only when the check says so; a slow or failed check shows nothing
+        public bool IsLocked
+        {
+            get
+            {
+                if (LockedCheck != null && Interlocked.Exchange(ref _lockedChecked, 1) == 0)
+                {
+                    _ = LoadLockedAsync();
+                }
+
+                return _isLocked;
+            }
+        }
+
+        private async Task LoadLockedAsync()
+        {
+            if (await LockedCheck())
+            {
+                _isLocked = true;
+                FirePropertyChanged(nameof(IsLocked));
+            }
+        }
+
+        // "Clip by X · 9 Nov · 1.8K views · muted parts"
+        public string MetaStr
+        {
+            get
+            {
+                string views = Views >= 1_000_000 ? (Views / 1_000_000.0).ToString("0.#") + "M"
+                    : Views >= 1_000 ? (Views / 1_000.0).ToString("0.#") + "K"
+                    : Views.ToString();
+                string meta = RecordedDate.ToString("d MMM") + " · " + views + " views";
+
+                if (IsClip && !string.IsNullOrWhiteSpace(ClipCreator))
+                {
+                    meta = "Clip by " + ClipCreator + " · " + meta;
+                }
+
+                return Muted ? meta + " · muted parts" : meta;
+            }
+        }
+
         public string Channel { get; }
 
         public string Title { get; }
@@ -96,6 +163,9 @@ namespace TwitchLeecher.Core.Models
 
         // Clips are a single mp4 identified by their slug (Id), not a VOD playlist (#37)
         public bool IsClip { get; init; }
+
+        // who clipped it, empty for VODs
+        public string ClipCreator { get; init; }
 
         #endregion Properties
     }
