@@ -3,6 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:converters="clr-namespace:TwitchLeecher.Gui.Converters"
              xmlns:viewModels="clr-namespace:TwitchLeecher.Gui.ViewModels"
+             xmlns:views="clr-namespace:TwitchLeecher.Gui.Views"
              xmlns:enums="clr-namespace:TwitchLeecher.Core.Enums;assembly=TwitchLeecher.Core"
              xmlns:avalonia="https://github.com/projektanker/icons.avalonia"
              xmlns:sys="clr-namespace:System;assembly=System.Runtime"
@@ -16,6 +17,145 @@
         <ResourceDictionary>
             <converters:VideoTypeToBooleanConverter x:Key="VideoTypeToBooleanConverter" />
             <converters:InverseBooleanConverter x:Key="InverseBooleanConverter" />
+            <!-- The pop-up calendar: rounded card, quiet chevrons and weekday letters (replaces the built-in look) -->
+            <ControlTheme x:Key="TlCalendarItemTheme" TargetType="CalendarItem">
+                <Setter Property="Template">
+                    <ControlTemplate>
+                        <Panel>
+                            <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                                    BorderThickness="{TemplateBinding BorderThickness}"
+                                    CornerRadius="{TemplateBinding CornerRadius}" Padding="8">
+                                <Grid RowDefinitions="Auto,*" ColumnDefinitions="Auto,*,Auto">
+                                    <Grid.Styles>
+                                        <Style Selector="Button.CalendarHeader">
+                                            <Setter Property="Cursor" Value="Hand" />
+                                            <Setter Property="Background" Value="Transparent" />
+                                            <Setter Property="BorderThickness" Value="0" />
+                                            <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
+                                        </Style>
+                                        <Style Selector="Button.CalendarHeader:pointerover /template/ ContentPresenter">
+                                            <Setter Property="Background" Value="Transparent" />
+                                        </Style>
+                                        <Style Selector="Button.CalendarNavigation">
+                                            <Setter Property="Height" Value="28" />
+                                            <Setter Property="Width" Value="32" />
+                                        </Style>
+                                        <Style Selector="Button.CalendarNavigation > Path">
+                                            <Setter Property="Stroke" Value="{DynamicResource TextMutedBrush}" />
+                                        </Style>
+                                        <Style Selector="Button.CalendarNavigation:pointerover > Path">
+                                            <Setter Property="Stroke" Value="{DynamicResource TextPrimaryBrush}" />
+                                        </Style>
+                                    </Grid.Styles>
+
+                                    <Button Name="PART_PreviousButton" Classes="CalendarHeader CalendarNavigation"
+                                            HorizontalAlignment="Left" IsVisible="False">
+                                        <Path Width="7" Height="12" Data="M6,1 L1.5,6 L6,11" StrokeThickness="2"
+                                              StrokeLineCap="Round" StrokeJoin="Round" Stretch="Uniform"
+                                              HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                    </Button>
+                                    <Button Name="PART_HeaderButton" Grid.Column="1" Classes="CalendarHeader"
+                                            Padding="6,4" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                            FontSize="13" FontWeight="SemiBold" />
+                                    <Button Name="PART_NextButton" Grid.Column="2" Classes="CalendarHeader CalendarNavigation"
+                                            HorizontalAlignment="Right" IsVisible="False">
+                                        <Path Width="7" Height="12" Data="M1.5,1 L6,6 L1.5,11" StrokeThickness="2"
+                                              StrokeLineCap="Round" StrokeJoin="Round" Stretch="Uniform"
+                                              HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                    </Button>
+
+                                    <Grid Name="PART_MonthView" Grid.Row="1" Grid.ColumnSpan="3" Margin="0,4,0,0" IsVisible="False">
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" />
+                                            <RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" />
+                                            <RowDefinition Height="Auto" />
+                                        </Grid.RowDefinitions>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                    </Grid>
+                                    <Grid Name="PART_YearView" Grid.Row="1" Grid.ColumnSpan="3" Margin="0,4,0,0" IsVisible="False">
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" />
+                                        </Grid.RowDefinitions>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                    </Grid>
+                                </Grid>
+                            </Border>
+                        </Panel>
+                    </ControlTemplate>
+                </Setter>
+                <Setter Property="DayTitleTemplate">
+                    <Template x:DataType="x:String">
+                        <TextBlock Margin="0,4,0,6" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                   FontSize="11" Foreground="{DynamicResource TextMutedBrush}" Text="{Binding}" />
+                    </Template>
+                </Setter>
+            </ControlTheme>
+
+            <!-- Date field: one bordered box, with a card-coloured calendar button on the right -->
+            <ControlTheme x:Key="TlDatePickerTheme" TargetType="CalendarDatePicker">
+                <Setter Property="Padding" Value="10,0" />
+                <Setter Property="VerticalContentAlignment" Value="Center" />
+                <Setter Property="Template">
+                    <ControlTemplate>
+                        <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="{TemplateBinding CornerRadius}" ClipToBounds="True" MinHeight="36">
+                            <Grid ColumnDefinitions="*,Auto">
+                                <TextBox Name="PART_TextBox" Grid.Column="0"
+                                         Padding="{TemplateBinding Padding}"
+                                         HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                         VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"
+                                         Background="Transparent" BorderThickness="0" MinHeight="0"
+                                         DataValidationErrors.Errors="{TemplateBinding (DataValidationErrors.Errors)}"
+                                         UseFloatingWatermark="{TemplateBinding UseFloatingWatermark}"
+                                         Watermark="{TemplateBinding Watermark}" />
+                                <Button Name="PART_Button" Grid.Column="1" Width="36" Padding="0" Focusable="False" Cursor="Hand"
+                                        Background="{DynamicResource CardBackgroundBrush}"
+                                        BorderBrush="{DynamicResource InputBorderBrush}" BorderThickness="1,0,0,0">
+                                    <Button.Template>
+                                        <ControlTemplate>
+                                            <!-- right corners follow the field's rounded border (6px outer, 1px line) -->
+                                            <Border Background="{TemplateBinding Background}"
+                                                    BorderBrush="{TemplateBinding BorderBrush}"
+                                                    BorderThickness="{TemplateBinding BorderThickness}"
+                                                    CornerRadius="0,5,5,0">
+                                                <avalonia:Icon Value="fa-regular fa-calendar" Width="15" Height="15"
+                                                               Foreground="{DynamicResource AccentBrush}"
+                                                               HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                            </Border>
+                                        </ControlTemplate>
+                                    </Button.Template>
+                                </Button>
+                                <Popup Name="PART_Popup" PlacementTarget="{TemplateBinding}" IsLightDismissEnabled="True">
+                                    <Calendar Name="PART_Calendar"
+                                              DisplayDate="{TemplateBinding DisplayDate}"
+                                              DisplayDateEnd="{TemplateBinding DisplayDateEnd}"
+                                              DisplayDateStart="{TemplateBinding DisplayDateStart}"
+                                              FirstDayOfWeek="{TemplateBinding FirstDayOfWeek}"
+                                              IsTodayHighlighted="{TemplateBinding IsTodayHighlighted}"
+                                              SelectedDate="{Binding RelativeSource={RelativeSource TemplatedParent}, Path=SelectedDate, Mode=TwoWay}">
+                                        <Calendar.Styles>
+                                            <Style Selector="CalendarItem">
+                                                <Setter Property="Theme" Value="{StaticResource TlCalendarItemTheme}" />
+                                            </Style>
+                                        </Calendar.Styles>
+                                    </Calendar>
+                                </Popup>
+                            </Grid>
+                        </Border>
+                    </ControlTemplate>
+                </Setter>
+                <Style Selector="^ /template/ Button#PART_Button:pointerover">
+                    <Setter Property="Background" Value="{DynamicResource DividerBrush}" />
+                </Style>
+            </ControlTheme>
         </ResourceDictionary>
     </UserControl.Resources>
 
@@ -44,6 +184,9 @@
             </Setter>
         </Style>
         <Style Selector="RadioButton.seg">
+            <!-- no outline of its own: the dark track around the pair draws the only border -->
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="BorderBrush" Value="Transparent" />
             <Setter Property="Height" Value="32" />
             <Setter Property="HorizontalAlignment" Value="Stretch" />
             <Setter Property="CornerRadius" Value="6" />
@@ -83,6 +226,17 @@
             <Setter Property="Margin" Value="0,0,6,6" />
             <Setter Property="FontSize" Value="12" />
         </Style>
+        <!-- loading placeholders: a soft pulse instead of a spinner -->
+        <Style Selector="Border.skeleton">
+            <Setter Property="Background" Value="{DynamicResource DividerBrush}" />
+            <Style.Animations>
+                <Animation Duration="0:0:1.3" IterationCount="Infinite" Easing="SineEaseInOut">
+                    <KeyFrame Cue="0%"><Setter Property="Opacity" Value="0.35" /></KeyFrame>
+                    <KeyFrame Cue="50%"><Setter Property="Opacity" Value="0.9" /></KeyFrame>
+                    <KeyFrame Cue="100%"><Setter Property="Opacity" Value="0.35" /></KeyFrame>
+                </Animation>
+            </Style.Animations>
+        </Style>
         <Style Selector="Button.recent">
             <Setter Property="Cursor" Value="Hand" />
             <Setter Property="Background" Value="{DynamicResource CardBackgroundBrush}" />
@@ -104,7 +258,8 @@
             <ScrollViewer VerticalScrollBarVisibility="Auto">
                 <StackPanel Margin="20" Spacing="16">
 
-                    <Border Background="{DynamicResource InputBackgroundBrush}" CornerRadius="8" Padding="3">
+                    <Border Background="{DynamicResource InputBackgroundBrush}" BorderBrush="{DynamicResource InputBorderBrush}"
+                            BorderThickness="1" CornerRadius="8" Padding="3">
                         <Grid ColumnDefinitions="*,*">
                             <RadioButton Grid.Column="0" Classes="seg" GroupName="SearchSource" Content="Channel"
                                          AutomationProperties.Name="Search a channel"
@@ -171,7 +326,15 @@
 
                     <StackPanel Spacing="6" IsVisible="{Binding !IsLinksMode}">
                         <TextBlock Classes="label" Text="TYPE" />
-                        <WrapPanel>
+                        <!-- two even columns: the pills line up and sit centred instead of wrapping ragged -->
+                        <UniformGrid Columns="2">
+                            <UniformGrid.Styles>
+                                <Style Selector="RadioButton.chip">
+                                    <Setter Property="HorizontalAlignment" Value="Stretch" />
+                                    <Setter Property="HorizontalContentAlignment" Value="Center" />
+                                    <Setter Property="Margin" Value="3" />
+                                </Style>
+                            </UniformGrid.Styles>
                             <RadioButton Classes="chip" GroupName="SearchVideoType" Content="Broadcasts"
                                          IsChecked="{Binding SearchParams.VideoType, Converter={StaticResource VideoTypeToBooleanConverter}, ConverterParameter={x:Static enums:VideoType.Broadcast}}" />
                             <RadioButton Classes="chip" GroupName="SearchVideoType" Content="Highlights"
@@ -180,20 +343,40 @@
                                          IsChecked="{Binding SearchParams.VideoType, Converter={StaticResource VideoTypeToBooleanConverter}, ConverterParameter={x:Static enums:VideoType.Upload}}" />
                             <RadioButton Classes="chip" GroupName="SearchVideoType" Content="Clips"
                                          IsChecked="{Binding SearchParams.VideoType, Converter={StaticResource VideoTypeToBooleanConverter}, ConverterParameter={x:Static enums:VideoType.Clip}}" />
-                        </WrapPanel>
+                        </UniformGrid>
                     </StackPanel>
 
                     <StackPanel Spacing="6" IsVisible="{Binding !IsLinksMode}">
                         <TextBlock Classes="label" Text="SHOW" />
-                        <!-- Item order must match the SHOW_* indexes in SearchViewModel -->
-                        <ComboBox Height="36" HorizontalAlignment="Stretch"
-                                  AutomationProperties.Name="Which videos to show"
-                                  SelectedIndex="{Binding ShowIndex}">
-                            <ComboBoxItem Content="Last N videos" />
-                            <ComboBoxItem Content="Today" />
-                            <ComboBoxItem Content="Last 7 days" />
-                            <ComboBoxItem Content="Custom range&#x2026;" />
-                        </ComboBox>
+                        <!-- Quick picks as pills (four in one row, "Last N videos" below); the fields below appear
+                             for Last N videos and Custom -->
+                        <StackPanel Spacing="0">
+                            <UniformGrid Columns="4">
+                                <UniformGrid.Styles>
+                                    <Style Selector="RadioButton.chip">
+                                        <Setter Property="HorizontalAlignment" Value="Stretch" />
+                                        <Setter Property="HorizontalContentAlignment" Value="Center" />
+                                        <Setter Property="Padding" Value="4,0" />
+                                        <Setter Property="Margin" Value="0,0,6,6" />
+                                    </Style>
+                                </UniformGrid.Styles>
+                                <RadioButton Classes="chip" GroupName="SearchShow" Content="Today"
+                                             IsChecked="{Binding ShowTodayPill}" />
+                                <RadioButton Classes="chip" GroupName="SearchShow" Content="7 days"
+                                             AutomationProperties.Name="Last 7 days"
+                                             IsChecked="{Binding Show7DaysPill}" />
+                                <RadioButton Classes="chip" GroupName="SearchShow" Content="30 days"
+                                             AutomationProperties.Name="Last 30 days"
+                                             IsChecked="{Binding Show30DaysPill}" />
+                                <RadioButton Classes="chip" GroupName="SearchShow" Content="Custom"
+                                             AutomationProperties.Name="Custom date range"
+                                             IsChecked="{Binding ShowCustomPill}" />
+                            </UniformGrid>
+                            <RadioButton Classes="chip" GroupName="SearchShow" Content="Last N videos"
+                                         HorizontalAlignment="Left"
+                                         AutomationProperties.Name="Last N videos"
+                                         IsChecked="{Binding ShowLastVodsPill}" />
+                        </StackPanel>
                         <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding IsLastVods}">
                             <TextBlock Text="Last" VerticalAlignment="Center" />
                             <NumericUpDown Minimum="1" Maximum="999" Width="110" FormatString="0"
@@ -204,17 +387,17 @@
                         </StackPanel>
                         <Grid ColumnDefinitions="40,*" RowDefinitions="Auto,6,Auto" IsVisible="{Binding IsCustomRange}">
                             <TextBlock Grid.Row="0" Grid.Column="0" Text="From" VerticalAlignment="Center" />
-                            <CalendarDatePicker Grid.Row="0" Grid.Column="1" Classes="TlDatePicker"
+                            <CalendarDatePicker Grid.Row="0" Grid.Column="1" Classes="TlDatePicker" Theme="{StaticResource TlDatePickerTheme}"
                                                 HorizontalAlignment="Stretch"
                                                 AutomationProperties.Name="From date" Watermark="Choose a date"
-                                                DisplayDateEnd="{x:Static sys:DateTime.Today}"
+                                                x:Name="FromPicker"
                                                 SelectedDate="{Binding SearchParams.LoadFrom}" />
                             <TextBlock Grid.Row="2" Grid.Column="0" Text="To" VerticalAlignment="Center" />
-                            <CalendarDatePicker Grid.Row="2" Grid.Column="1" Classes="TlDatePicker"
+                            <CalendarDatePicker Grid.Row="2" Grid.Column="1" Classes="TlDatePicker" Theme="{StaticResource TlDatePickerTheme}"
                                                 HorizontalAlignment="Stretch"
                                                 AutomationProperties.Name="To date" Watermark="Choose a date"
                                                 DisplayDateStart="{Binding SearchParams.LoadFrom}"
-                                                DisplayDateEnd="{x:Static sys:DateTime.Today}"
+                                                x:Name="ToPicker"
                                                 SelectedDate="{Binding SearchParams.LoadTo}" />
                         </Grid>
                     </StackPanel>
@@ -231,47 +414,96 @@
                             </StackPanel>
                         </Button>
                         <TextBlock FontSize="12" Foreground="{DynamicResource TextMutedBrush}" HorizontalAlignment="Center"
-                                   Text="Press Enter to search" IsVisible="{Binding !IsLinksMode}" />
-                        <TextBlock FontSize="12" Foreground="{DynamicResource TextMutedBrush}" HorizontalAlignment="Center"
                                    Text="One link or video ID per line" IsVisible="{Binding IsLinksMode}" />
-                        <Button HorizontalAlignment="Center" Background="Transparent" BorderThickness="0" Cursor="Hand"
-                                Foreground="{DynamicResource AccentBrush}" FontWeight="SemiBold"
-                                IsVisible="{Binding HasResults}"
-                                Command="{Binding BackToResultsCommand}"
-                                Content="{Binding BackToResultsText}" />
+                    </StackPanel>
+
+                    <!-- Recent searches sit right under the Search button -->
+                    <StackPanel Spacing="6" IsVisible="{Binding HasRecentSearches}">
+                        <TextBlock Classes="label" Text="RECENT SEARCHES" />
+                        <ItemsControl ItemsSource="{Binding RecentSearches}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="viewModels:RecentSearchItem">
+                                    <Button Classes="recent"
+                                            ToolTip.Tip="Run this search again"
+                                            Command="{Binding $parent[UserControl].((viewModels:SearchViewModel)DataContext).RunRecentSearchCommand}"
+                                            CommandParameter="{Binding Params}">
+                                        <Grid ColumnDefinitions="*,Auto">
+                                            <TextBlock Grid.Column="0" Text="{Binding Label}" TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Grid.Column="1" Text="&#x2192;" Foreground="{DynamicResource TextMutedBrush}" Margin="8,0,0,0" />
+                                        </Grid>
+                                    </Button>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
                     </StackPanel>
                 </StackPanel>
             </ScrollViewer>
         </Border>
 
-        <!-- Empty state -->
-        <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto">
-            <StackPanel Margin="32" Spacing="12" HorizontalAlignment="Center" VerticalAlignment="Center">
-                <Image Source="/Assets/TL_Icon.png" Width="96" Height="96" HorizontalAlignment="Center" />
-                <TextBlock Margin="0,4,0,0" FontSize="24" FontWeight="Bold"
-                           HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap"
-                           Text="{Binding ProductTitle, Mode=OneTime}" />
-                <TextBlock Text="The Broadcast Downloader" Foreground="{DynamicResource TextMutedBrush}" HorizontalAlignment="Center" />
+        <!-- Right-hand pane: empty state, loading, no results, or the results -->
+        <Grid Grid.Column="1">
 
-                <StackPanel Width="280" Margin="0,28,0,0" Spacing="6" IsVisible="{Binding HasRecentSearches}">
-                    <TextBlock Classes="label" Text="RECENT SEARCHES" />
-                    <ItemsControl ItemsSource="{Binding RecentSearches}">
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate x:DataType="viewModels:RecentSearchItem">
-                                <Button Classes="recent"
-                                        ToolTip.Tip="Run this search again"
-                                        Command="{Binding $parent[UserControl].((viewModels:SearchViewModel)DataContext).RunRecentSearchCommand}"
-                                        CommandParameter="{Binding Params}">
-                                    <Grid ColumnDefinitions="*,Auto">
-                                        <TextBlock Grid.Column="0" Text="{Binding Label}" TextTrimming="CharacterEllipsis" />
-                                        <TextBlock Grid.Column="1" Text="&#x2192;" Foreground="{DynamicResource TextMutedBrush}" Margin="8,0,0,0" />
-                                    </Grid>
-                                </Button>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                </StackPanel>
+            <Panel IsVisible="{Binding ShowResults}">
+                <views:SearchResultView DataContext="{Binding Results}" />
+            </Panel>
+
+            <!-- Loading: a thin progress bar and pulsing placeholder cards -->
+            <Grid IsVisible="{Binding IsSearching}" RowDefinitions="Auto,*">
+                <ProgressBar Grid.Row="0" IsIndeterminate="True" Height="3" MinHeight="3"
+                             Foreground="{DynamicResource AccentBrush}" Background="{DynamicResource DividerBrush}" />
+                <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Disabled">
+                    <StackPanel Margin="16" Spacing="14">
+                        <StackPanel Orientation="Horizontal" Spacing="10">
+                            <Border Classes="skeleton" Width="28" Height="28" CornerRadius="14" />
+                            <TextBlock Text="Searching Twitch&#x2026;" VerticalAlignment="Center"
+                                       Foreground="{DynamicResource TextMutedBrush}" />
+                        </StackPanel>
+                        <ItemsControl ItemsSource="{Binding SkeletonCards}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <WrapPanel Orientation="Horizontal" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="x:Int32">
+                                    <Border Width="236" Margin="0,0,12,12" CornerRadius="8" ClipToBounds="True"
+                                            Background="{DynamicResource CardBackgroundBrush}">
+                                        <StackPanel>
+                                            <Border Classes="skeleton" Height="131" CornerRadius="0" />
+                                            <StackPanel Margin="10" Spacing="8">
+                                                <Border Classes="skeleton" Height="12" CornerRadius="4" />
+                                                <Border Classes="skeleton" Height="12" Width="140" HorizontalAlignment="Left" CornerRadius="4" />
+                                                <Border Classes="skeleton" Height="30" CornerRadius="6" Margin="0,6,0,0" />
+                                            </StackPanel>
+                                        </StackPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </ScrollViewer>
+            </Grid>
+
+            <!-- A finished search that found nothing -->
+            <StackPanel IsVisible="{Binding ShowNoResults}" Margin="32" Spacing="8"
+                        HorizontalAlignment="Center" VerticalAlignment="Center">
+                <avalonia:Icon Value="fa-solid fa-film" Width="36" Height="36" HorizontalAlignment="Center"
+                               Foreground="{DynamicResource TextMutedBrush}" />
+                <TextBlock Text="No videos found" FontSize="18" FontWeight="SemiBold" HorizontalAlignment="Center" />
+                <TextBlock Text="Try a different channel, video type or date range." Foreground="{DynamicResource TextMutedBrush}"
+                           HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" />
             </StackPanel>
-        </ScrollViewer>
+
+            <!-- Empty state -->
+            <ScrollViewer IsVisible="{Binding ShowEmptyState}" VerticalScrollBarVisibility="Auto">
+                <StackPanel Margin="32" Spacing="12" HorizontalAlignment="Center" VerticalAlignment="Center">
+                    <Image Source="/Assets/TL_Icon.png" Width="96" Height="96" HorizontalAlignment="Center" />
+                    <TextBlock Margin="0,4,0,0" FontSize="24" FontWeight="Bold"
+                               HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap"
+                               Text="{Binding ProductTitle, Mode=OneTime}" />
+                    <TextBlock Text="The Broadcast Downloader" Foreground="{DynamicResource TextMutedBrush}" HorizontalAlignment="Center" />
+                </StackPanel>
+            </ScrollViewer>
+        </Grid>
     </Grid>
 </UserControl>
