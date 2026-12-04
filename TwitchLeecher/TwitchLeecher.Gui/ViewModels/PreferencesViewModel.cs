@@ -5,6 +5,7 @@ using System.Reflection;
 using System.Collections.Specialized;
 using System.ComponentModel;
 using System.Windows.Input;
+using Avalonia.Threading;
 using CommunityToolkit.Mvvm.Input;
 using TwitchLeecher.Core.Events;
 using TwitchLeecher.Core.Models;
@@ -78,7 +79,7 @@ namespace TwitchLeecher.Gui.ViewModels
             _commandLockObject = new object();
 
             // other parts of the app save preferences too (the tray question, the favourite star)
-            eventAggregator.GetEvent<PreferencesSavedEvent>().Subscribe(PreferencesSavedElsewhere, ThreadOption.UIThread);
+            eventAggregator.GetEvent<PreferencesSavedEvent>().Subscribe(PreferencesSavedElsewhere);
         }
 
         #endregion Constructors
@@ -570,6 +571,13 @@ namespace TwitchLeecher.Gui.ViewModels
         // over each value that changed elsewhere and was not edited here, so the next Save does not undo it.
         private void PreferencesSavedElsewhere()
         {
+            // UIThread subscriptions need a sync context the EventAggregator never gets, so hop here instead.
+            if (!Dispatcher.UIThread.CheckAccess())
+            {
+                Dispatcher.UIThread.Post(PreferencesSavedElsewhere);
+                return;
+            }
+
             if (_currentPreferences == null || _loadedFrom == null)
             {
                 return;
