@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Diagnostics;
@@ -8,6 +9,7 @@ using System.Net;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
+using System.Threading.Tasks;
 using System.Web;
 using Newtonsoft.Json.Linq;
 using TwitchLeecher.Core.Constants;
@@ -31,6 +33,7 @@ namespace TwitchLeecher.Services.Services
         private const string AUTH_URL = "https://id.twitch.tv/oauth2/validate";
         private const string REVOKE_URL = "https://id.twitch.tv/oauth2/revoke";
         private const string USERS_URL = "https://api.twitch.tv/helix/users";
+        private const string STREAMS_URL = "https://api.twitch.tv/helix/streams";
         private const string VIDEOS_URL = "https://api.twitch.tv/helix/videos";
         private const string CHANNELS_URL = "https://api.twitch.tv/helix/channels";
         private const string CLIPS_URL = "https://api.twitch.tv/helix/clips";
@@ -137,6 +140,37 @@ namespace TwitchLeecher.Services.Services
                         _nextRequest = next;
                     }
                 }
+            }
+        }
+
+        public DateTime? GetLiveStreamStart(string channel)
+        {
+            if (string.IsNullOrWhiteSpace(channel))
+            {
+                throw new ArgumentNullException(nameof(channel));
+            }
+
+            using (WebClient webClient = CreateApiWebClient())
+            {
+                webClient.QueryString.Add("user_login", channel);
+
+                WaitForNextRequest();
+
+                string result = webClient.DownloadString(STREAMS_URL);
+
+                SetNextRequestTime(webClient);
+
+                JToken stream = (JObject.Parse(result)["data"] as JArray)?
+                    .FirstOrDefault(s => s.Value<string>("type") == "live");
+                string startedAt = stream?.Value<string>("started_at");
+
+                if (string.IsNullOrWhiteSpace(startedAt))
+                {
+                    return null;
+                }
+
+                return DateTime.Parse(startedAt, CultureInfo.InvariantCulture,
+                    DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal);
             }
         }
 
@@ -327,6 +361,45 @@ namespace TwitchLeecher.Services.Services
                 }
 
                 return null;
+            }
+        }
+
+        public (string DisplayName, string ProfileImageUrl)? GetChannelInfo(string channel)
+        {
+            if (string.IsNullOrWhiteSpace(channel))
+            {
+                throw new ArgumentNullException(nameof(channel));
+            }
+
+            using (WebClient webClient = CreateApiWebClient())
+            {
+                webClient.QueryString.Add("login", channel);
+
+                string result;
+
+                try
+                {
+                    WaitForNextRequest();
+
+                    result = webClient.DownloadString(USERS_URL);
+
+                    SetNextRequestTime(webClient);
+                }
+                catch (WebException)
+                {
+                    return null;
+                }
+
+                JToken userJson = string.IsNullOrWhiteSpace(result)
+                    ? null
+                    : JObject.Parse(result).Value<JArray>("data")?.FirstOrDefault();
+
+                if (userJson == null)
+                {
+                    return null;
+                }
+
+                return (userJson.Value<string>("display_name"), userJson.Value<string>("profile_image_url"));
             }
         }
 
@@ -643,7 +716,8 @@ namespace TwitchLeecher.Services.Services
                 false
             )
             {
-                IsClip = true
+                IsClip = true,
+                ClipCreator = clipJson.Value<string>("creator_name")
             };
         }
 
@@ -780,6 +854,42 @@ namespace TwitchLeecher.Services.Services
             }
 
             return videos;
+        }
+
+        // shortcut: 4 checks at a time and an in-memory cache per sign-in state; fine for a result page, upgrade if Twitch starts rate limiting the token call
+        private static readonly SemaphoreSlim _lockedCheckGate = new SemaphoreSlim(4);
+        private static readonly ConcurrentDictionary<string, bool> _lockedCache = new ConcurrentDictionary<string, bool>();
+
+        // Locked = Twitch holds back qualities for this login. The token a download needs anyway says so
+        // (restricted_bitrates), and it is empty when the signed-in user may watch it. Any failure answers false.
+        private async Task<bool> IsVodLockedAsync(string id)
+        {
+            string key = id + "|" + !string.IsNullOrWhiteSpace(_runtimeDataService.RuntimeData.AuthInfo?.AccessTokenSubOnly);
+
+            if (_lockedCache.TryGetValue(key, out bool cached))
+            {
+                return cached;
+            }
+
+            await _lockedCheckGate.WaitAsync();
+
+            try
+            {
+                TwitchVideoAuthInfo info = await Task.Run(() => GetVodAuthInfo(id));
+
+                // privileged (own channel, moderator) is reported as SubOnly too, but nothing is held back
+                bool locked = info.SubOnly && !info.Privileged;
+                _lockedCache[key] = locked;
+                return locked;
+            }
+            catch (Exception)
+            {
+                return false;
+            }
+            finally
+            {
+                _lockedCheckGate.Release();
+            }
         }
 
         public TwitchVideoAuthInfo GetVodAuthInfo(string id)
@@ -967,6 +1077,54 @@ namespace TwitchLeecher.Services.Services
                 }
 
                 return playlistInfo;
+            }
+        }
+
+        // Video.seekPreviewsURL points to a JSON array of storyboards ("low" 160x90, "high" 220x124), each
+        // {count, width, height, cols, rows, interval, quality, images:[file names relative to the JSON]}.
+        // Returns null when the VOD has none.
+        public TwitchStoryboard GetStoryboard(string vodId)
+        {
+            if (string.IsNullOrEmpty(vodId) || !vodId.All(char.IsAsciiDigit))
+            {
+                return null;
+            }
+
+            string infoUrl;
+
+            using (WebClient webClient = CreateGqlWebClient())
+            {
+                string request = "{\"query\":\"query{video(id:\\\"" + vodId + "\\\"){seekPreviewsURL}}\"}";
+                infoUrl = JObject.Parse(webClient.UploadString(GQL_URL, request))
+                    .SelectToken("$.data.video.seekPreviewsURL")?.Value<string>();
+            }
+
+            if (string.IsNullOrWhiteSpace(infoUrl))
+            {
+                return null;
+            }
+
+            // plain client: the CDN must not receive the Twitch OAuth header
+            using (WebClient webClient = new WebClient())
+            {
+                JToken board = JArray.Parse(webClient.DownloadString(infoUrl))
+                    .FirstOrDefault(b => b.Value<string>("quality") == "high");
+
+                if (board == null)
+                {
+                    return null;
+                }
+
+                Uri baseUri = new Uri(infoUrl);
+
+                return new TwitchStoryboard(
+                    board["images"].Select(image => new Uri(baseUri, image.Value<string>())).ToList(),
+                    board.Value<int>("interval"),
+                    board.Value<int>("cols"),
+                    board.Value<int>("rows"),
+                    board.Value<int>("width"),
+                    board.Value<int>("height"),
+                    board.Value<int>("count"));
             }
         }
 
@@ -1262,7 +1420,11 @@ namespace TwitchLeecher.Services.Services
                 viewable,
                 muted,
                 live
-            );
+            )
+            {
+                // a VOD still being recorded has nothing to check yet
+                LockedCheck = live ? null : () => IsVodLockedAsync(id)
+            };
         }
 
         #endregion Methods
