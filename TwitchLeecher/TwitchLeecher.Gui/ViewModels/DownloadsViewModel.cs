@@ -322,7 +322,17 @@ namespace TwitchLeecher.Gui.ViewModels
                 }
                 else
                 {
-                    Process.Start(new ProcessStartInfo(file) { UseShellExecute = true });
+                    try
+                    {
+                        Process.Start(new ProcessStartInfo(file) { UseShellExecute = true });
+                    }
+                    catch (Win32Exception) when (!OperatingSystem.IsWindows())
+                    {
+                        // .NET opens files with xdg-open; when it's missing it tries to run the video itself
+                        _dialogService.ShowMessageBox("No program is set up to open videos." + Environment.NewLine +
+                            "Install xdg-utils, or choose a video player in Settings.",
+                            "Play", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    }
                 }
             }
             catch (Exception ex)
@@ -436,10 +446,34 @@ namespace TwitchLeecher.Gui.ViewModels
                                         {
                                             FileName = "dbus-send",
                                             Arguments = args,
-                                            UseShellExecute = true
+                                            UseShellExecute = false
                                         }
                                     };
-                                    dbusShowItemsProcess.Start();
+
+                                    bool shown;
+                                    try
+                                    {
+                                        dbusShowItemsProcess.Start();
+                                        // fails at once when no file manager is on the bus (WSL, some window managers)
+                                        shown = !dbusShowItemsProcess.WaitForExit(2000) || dbusShowItemsProcess.ExitCode == 0;
+                                    }
+                                    catch (Win32Exception)
+                                    {
+                                        shown = false; // dbus-send isn't installed
+                                    }
+
+                                    if (!shown)
+                                    {
+                                        try
+                                        {
+                                            Process.Start(new ProcessStartInfo(folder) { UseShellExecute = true });
+                                        }
+                                        catch (Win32Exception)
+                                        {
+                                            _dialogService.ShowMessageBox("No file manager could be opened. The folder is:" + Environment.NewLine + folder,
+                                                "Open folder", MessageBoxButton.OK, MessageBoxImage.Warning);
+                                        }
+                                    }
                                 }
                             }
                         }

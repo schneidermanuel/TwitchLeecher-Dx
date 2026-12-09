@@ -10,6 +10,8 @@ If you are looking for an extremely fast and easy to use Twitch VOD downloader, 
 ## Linux Version
 There is an [aur package](https://aur.archlinux.org/packages/twitchleecher-dx) available!
 
+On other distributions, install `ffmpeg` and `xdg-utils` (used to open videos and folders). A minimal system may also need `libice6 libsm6 libfontconfig1` (Debian/Ubuntu package names).
+
 ## Windows Version
 Download the executable [here](https://github.com/schneidermanuel/TwitchLeecher-Dx/releases/download/v3.9.0/twitchleecher-dx-3.9.0-setup.exe)
 - Requires [.net 10.0](https://dotnet.microsoft.com/en-us/download/dotnet/10.0)
