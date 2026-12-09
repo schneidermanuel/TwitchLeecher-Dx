@@ -55,8 +55,7 @@ namespace TwitchLeecher.Gui.ViewModels
             {
                 lock (_commandLockObject)
                 {
-                    // .NET Core can't start a URL without the shell
-                    Process.Start(new ProcessStartInfo(UpdateInfo.DownloadUrl) { UseShellExecute = true });
+                    _dialogService.OpenInBrowser(UpdateInfo.DownloadUrl);
                 }
             }
             catch (Exception ex)

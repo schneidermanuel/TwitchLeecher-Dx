@@ -170,10 +170,7 @@ namespace TwitchLeecher.Gui.ViewModels
                         throw new Exception("Unsupported video URL");
                     }
                     
-                    Process.Start(new ProcessStartInfo(video.Url.ToString()) {
-                        UseShellExecute = true,
-                        Verb = "open"
-                    });
+                    _dialogService.OpenInBrowser(video.Url.ToString());
                 }
             }
             catch (Exception ex)
