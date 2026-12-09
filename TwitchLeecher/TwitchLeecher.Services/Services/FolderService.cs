@@ -22,7 +22,8 @@ namespace TwitchLeecher.Services.Services
             if (string.IsNullOrWhiteSpace(appDataFolder))
             {
                 string productName = AssemblyUtil.Get.GetProductName();
-                appDataFolder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), productName);
+                // DoNotVerify: on Linux the folder may not exist yet on a new account, and without it the path comes back empty
+                appDataFolder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData, Environment.SpecialFolderOption.DoNotVerify), productName);
             }
 
             return appDataFolder;
@@ -32,7 +33,7 @@ namespace TwitchLeecher.Services.Services
         {
             if (string.IsNullOrWhiteSpace(downloadsTempFolder))
             {
-                downloadsTempFolder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Temp");
+                downloadsTempFolder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.DoNotVerify), "Temp");
             }
 
             return downloadsTempFolder;
@@ -42,7 +43,7 @@ namespace TwitchLeecher.Services.Services
         {
             if (string.IsNullOrWhiteSpace(downloadsFolder))
             {
-                downloadsFolder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads");
+                downloadsFolder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile, Environment.SpecialFolderOption.DoNotVerify), "Downloads");
             }
 
             return downloadsFolder;

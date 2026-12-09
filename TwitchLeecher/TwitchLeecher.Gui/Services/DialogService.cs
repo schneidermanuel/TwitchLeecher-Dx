@@ -1,4 +1,6 @@
-﻿using Ninject;
+﻿using System.ComponentModel;
+using System.Diagnostics;
+using Ninject;
 using Avalonia.Input;
 using Avalonia.Platform.Storage;
 using Avalonia.Controls;
@@ -62,6 +64,20 @@ namespace TwitchLeecher.Gui.Services
                 });
 
             return result;
+        }
+
+        public void OpenInBrowser(string url)
+        {
+            try
+            {
+                Process.Start(new ProcessStartInfo(url) { UseShellExecute = true, Verb = "open" });
+            }
+            catch (Win32Exception) when (!OperatingSystem.IsWindows())
+            {
+                // .NET opens links with xdg-open; when it's missing it tries to run the link itself
+                _ = ShowMessageBox("No web browser could be opened. Install xdg-utils, or open this link yourself:" + Environment.NewLine + url,
+                    "Open link", MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
         }
 
         public void ShowAndLogException(Exception ex)
