@@ -219,8 +219,8 @@
                         </CheckBox>
                         <CheckBox IsChecked="{Binding CurrentPreferences.AppStartWithOs}">
                             <StackPanel>
-                                <TextBlock Text="Start Twitch Leecher when Windows starts" />
-                                <TextBlock Classes="sub" Text="Opens Twitch Leecher when you sign in to Windows" />
+                                <TextBlock Text="Start Twitch Leecher when I sign in" />
+                                <TextBlock Classes="sub" Text="Opens Twitch Leecher each time you sign in to your computer" />
                             </StackPanel>
                         </CheckBox>
                         <CheckBox IsChecked="{Binding CurrentPreferences.AppStartMinimised}"

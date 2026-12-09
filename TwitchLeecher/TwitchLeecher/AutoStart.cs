@@ -34,7 +34,7 @@ internal static class AutoStart
         else if (OperatingSystem.IsLinux())
         {
             // ApplicationData is $XDG_CONFIG_HOME or ~/.config on Linux
-            string file = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+            string file = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData, Environment.SpecialFolderOption.DoNotVerify),
                 "autostart", "twitchleecher.desktop");
 
             if (command == null)
