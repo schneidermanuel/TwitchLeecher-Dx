@@ -82,12 +82,7 @@ namespace TwitchLeecher.Gui.ViewModels
                         throw new ArgumentNullException(nameof(link));
                     }
 
-                    var psi = new ProcessStartInfo(link)
-                    {
-                        UseShellExecute = true,
-                        Verb = "open"
-                    };
-                    Process.Start(psi);
+                    _dialogService.OpenInBrowser(link);
                 }
             }
             catch (Exception ex)

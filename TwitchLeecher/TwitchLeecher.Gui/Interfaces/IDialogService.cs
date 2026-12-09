@@ -9,6 +9,8 @@ namespace TwitchLeecher.Gui.Interfaces
 
         void ShowAndLogException(Exception ex);
 
+        void OpenInBrowser(string url);
+
         void ShowFolderBrowserDialog(string folder, Action<bool, string> dialogCompleteCallback);
 
         void ShowFileBrowserDialog(CommonFileDialogFilter filter, string folder, Action<bool, string> dialogCompleteCallback);

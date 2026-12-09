@@ -1,5 +1,4 @@
-﻿using System.Diagnostics;
-using TwitchLeecher.Gui.Interfaces;
+﻿using TwitchLeecher.Gui.Interfaces;
 
 namespace TwitchLeecher.Gui.Services
 {
@@ -11,16 +10,26 @@ namespace TwitchLeecher.Gui.Services
 
         #endregion Constants
 
+        #region Fields
+
+        private readonly IDialogService _dialogService;
+
+        #endregion Fields
+
+        #region Constructor
+
+        public DonationService(IDialogService dialogService)
+        {
+            _dialogService = dialogService;
+        }
+
+        #endregion Constructor
+
         #region Methods
 
         public void OpenDonationPage()
         {
-            var psi = new ProcessStartInfo(GetDonationLink())
-            {
-                UseShellExecute = true,
-                Verb = "open"
-            };
-            Process.Start(psi);
+            _dialogService.OpenInBrowser(GetDonationLink());
         }
 
         private string GetDonationLink()
