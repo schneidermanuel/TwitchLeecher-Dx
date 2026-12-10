@@ -371,8 +371,9 @@ namespace TwitchLeecher.Services.Services
 
                 using (Process p = Process.Start(psi))
                 {
-                    p.StandardError.ReadToEnd();
-                    p.StandardOutput.ReadToEnd();
+                    // drain both pipes in the background so a hung encoder can still be timed out
+                    p.StandardError.ReadToEndAsync();
+                    p.StandardOutput.ReadToEndAsync();
 
                     if (!p.WaitForExit(15000))
                     {
