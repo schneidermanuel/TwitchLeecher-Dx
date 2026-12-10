@@ -46,41 +46,48 @@ namespace TwitchLeecher.Services.Services
                 while (true)
                 {
                     var context = await httpListener.GetContextAsync();
-                    var query = context.Request.QueryString;
-
-                    if (query.ContainsKey("access_token") || query.ContainsKey("sub_token"))
+                    try
                     {
-                        // Any page in the user's browser can call localhost, so only accept the token with our one-time code.
-                        string receivedCode = query.ContainsKey("access_token") ? query["state"] : query["code"];
+                        var query = context.Request.QueryString;
 
-                        if (!string.Equals(receivedCode, code, StringComparison.Ordinal))
+                        if (query.ContainsKey("access_token") || query.ContainsKey("sub_token"))
                         {
-                            await Respond(context, 403, "This sign-in link has expired. Please start the sign-in again from Twitch Leecher.");
-                            continue;
-                        }
+                            // Any page in the user's browser can call localhost, so only accept the token with our one-time code.
+                            string receivedCode = query.ContainsKey("access_token") ? query["state"] : query["code"];
 
-                        await Respond(context, 200, "Token received, you can close this window!");
-                        httpListener.Stop();
-
-                        if (query.ContainsKey("access_token"))
-                        {
-                            if (_authService.ValidateAuthentication(query["access_token"], false))
+                            if (!string.Equals(receivedCode, code, StringComparison.Ordinal))
                             {
-                                _eventAggregator.GetEvent<AuthResultEvent>().Publish(true);
+                                await Respond(context, 403, "This sign-in link has expired. Please start the sign-in again from Twitch Leecher.");
+                                continue;
                             }
-                        }
-                        else
-                        {
-                            // Validates, stores the token and publishes SubOnlyAuthChangedEvent.
-                            _authService.ValidateAuthentication(query["sub_token"], true);
+
+                            await Respond(context, 200, "Token received, you can close this window!");
+                            httpListener.Stop();
+
+                            if (query.ContainsKey("access_token"))
+                            {
+                                if (_authService.ValidateAuthentication(query["access_token"], false))
+                                {
+                                    _eventAggregator.GetEvent<AuthResultEvent>().Publish(true);
+                                }
+                            }
+                            else
+                            {
+                                // Validates, stores the token and publishes SubOnlyAuthChangedEvent.
+                                _authService.ValidateAuthentication(query["sub_token"], true);
+                            }
+
+                            return;
                         }
 
-                        return;
+                        // Twitch puts the token in the URL fragment, which the browser never sends; turn it into a query.
+                        await Respond(context, 200,
+                            "<script>let url = window.location.href.split(\"#\");window.location.href=url[0] + \"?\" + url[1]</script>");
                     }
-
-                    // Twitch puts the token in the URL fragment, which the browser never sends; turn it into a query.
-                    await Respond(context, 200,
-                        "<script>let url = window.location.href.split(\"#\");window.location.href=url[0] + \"?\" + url[1]</script>");
+                    catch (Exception) when (httpListener.IsListening)
+                    {
+                        // a dropped connection must not end the listener: the sign-in redirect is still to come
+                    }
                 }
             }
             catch (Exception) when (!httpListener.IsListening)
