@@ -212,7 +212,9 @@ namespace TwitchLeecher.Services.Services
 
                             if (downloadParams.Video.IsClip)
                             {
-                                DownloadClip(log, setStatus, setIsIndeterminate, downloadParams, outputFile);
+                                DownloadClip(log, setStatus, setIsIndeterminate, downloadParams, outputFile, cancellationToken);
+
+                                cancellationToken.ThrowIfCancellationRequested();
                                 return new List<string>();
                             }
 
@@ -569,7 +571,7 @@ namespace TwitchLeecher.Services.Services
             log(Environment.NewLine + Environment.NewLine + "Playlist url for selected quality '" +
                 quality.DisplayString + "' is '" + playlistUrl + "'");
 
-            using (WebClient webClient = new WebClient())
+            using (HttpRequestClient webClient = new HttpRequestClient())
             {
                 log(Environment.NewLine + Environment.NewLine + "Retrieving playlist...");
                 string playlistStr = webClient.DownloadString(playlistUrl);
@@ -697,75 +699,83 @@ namespace TwitchLeecher.Services.Services
 
             download.SetTransferring(true);
 
-            Parallel.ForEach(vodPlaylist.Where(p => !File.Exists(p.LocalFile)).ToList(),
-                new ParallelOptions()
-                {
-                    MaxDegreeOfParallelism = Math.Max(1, maxConnectionCount - 1),
-                    CancellationToken = cancellationToken
-                },
-                (part, loopState) =>
-                {
-                    int retryCounter = 0;
-
-                    bool success = false;
-
-                    do
+            try
+            {
+                Parallel.ForEach(vodPlaylist.Where(p => !File.Exists(p.LocalFile)).ToList(),
+                    new ParallelOptions()
                     {
-                        try
+                        MaxDegreeOfParallelism = Math.Max(1, maxConnectionCount - 1),
+                        CancellationToken = cancellationToken
+                    },
+                    (part, loopState) =>
+                    {
+                        int retryCounter = 0;
+
+                        bool success = false;
+
+                        do
                         {
-                            // the token aborts requests that are in flight, so cancel and pause don't wait for them
-                            byte[] bytes = _httpClient.GetByteArrayAsync(part.RemoteFile, cancellationToken)
-                                .GetAwaiter().GetResult();
-
-                            // Write then rename, so a chunk file on disk is always complete (resume trusts it).
-                            string partFile = part.LocalFile + ".part";
-                            File.WriteAllBytes(partFile, bytes);
-                            File.Move(partFile, part.LocalFile, true);
-
-                            long completed = Interlocked.Increment(ref completedPartDownloads);
-
-                            download.AddDownloadedBytes(bytes.Length, (double)completed / partsCount);
-                            setProgress((double)completed / partsCount * 100);
-
-                            success = true;
-                        }
-                        catch (Exception ex) when (!cancellationToken.IsCancellationRequested &&
-                                                   ex is HttpRequestException or TaskCanceledException or IOException)
-                        {
-                            if (ex is HttpRequestException { StatusCode: not null })
+                            try
                             {
-                                warnings.Add("Video contains missing frames");
-                                log($"{Environment.NewLine}File '{part.RemoteFile}' is not available, skipping");
+                                // the token aborts requests that are in flight, so cancel and pause don't wait for them
+                                byte[] bytes = _httpClient.GetByteArrayAsync(part.RemoteFile, cancellationToken)
+                                    .GetAwaiter().GetResult();
+
+                                // Write then rename, so a chunk file on disk is always complete (resume trusts it).
+                                string partFile = part.LocalFile + ".part";
+                                File.WriteAllBytes(partFile, bytes);
+                                File.Move(partFile, part.LocalFile, true);
 
                                 long completed = Interlocked.Increment(ref completedPartDownloads);
 
+                                download.AddDownloadedBytes(bytes.Length, (double)completed / partsCount);
                                 setProgress((double)completed / partsCount * 100);
 
                                 success = true;
-                                continue;
                             }
+                            catch (Exception ex) when (!cancellationToken.IsCancellationRequested &&
+                                                       ex is HttpRequestException or TaskCanceledException or IOException)
+                            {
+                                if (ex is HttpRequestException { StatusCode: not null })
+                                {
+                                    warnings.Add("Video contains missing frames");
+                                    log($"{Environment.NewLine}File '{part.RemoteFile}' is not available, skipping");
 
-                            if (retryCounter < DOWNLOAD_RETRIES)
-                            {
-                                retryCounter++;
-                                log(Environment.NewLine + Environment.NewLine + "Downloading file '" + part.RemoteFile +
-                                    "' failed! Trying again in " + DOWNLOAD_RETRY_TIME + "s");
-                                log(Environment.NewLine + ex);
-                                Thread.Sleep(DOWNLOAD_RETRY_TIME * 1000);
+                                    long completed = Interlocked.Increment(ref completedPartDownloads);
+
+                                    setProgress((double)completed / partsCount * 100);
+
+                                    success = true;
+                                    continue;
+                                }
+
+                                if (retryCounter < DOWNLOAD_RETRIES)
+                                {
+                                    retryCounter++;
+                                    log(Environment.NewLine + Environment.NewLine + "Downloading file '" + part.RemoteFile +
+                                        "' failed! Trying again in " + DOWNLOAD_RETRY_TIME + "s");
+                                    log(Environment.NewLine + ex);
+                                    Thread.Sleep(DOWNLOAD_RETRY_TIME * 1000);
+                                }
+                                else
+                                {
+                                    // Out of retries: fail the download instead of spinning on this chunk forever.
+                                    throw;
+                                }
                             }
-                            else
-                            {
-                                // Out of retries: fail the download instead of spinning on this chunk forever.
-                                throw;
-                            }
+                        } while (!success);
+
+                        if (cancellationToken.IsCancellationRequested)
+                        {
+                            loopState.Stop();
                         }
-                    } while (!success);
-
-                    if (cancellationToken.IsCancellationRequested)
-                    {
-                        loopState.Stop();
-                    }
-                });
+                    });
+            }
+            catch (Exception ex) when (cancellationToken.IsCancellationRequested &&
+                                       ex is OperationCanceledException or AggregateException)
+            {
+                // a request aborted by Cancel or Pause: report it as cancelled below, not as an error
+            }
 
             download.SetTransferring(false);
 
@@ -898,7 +908,7 @@ namespace TwitchLeecher.Services.Services
 
         // Clips are one small mp4: no playlist, chunks or ffmpeg step (#37)
         private void DownloadClip(Action<string> log, Action<string> setStatus, Action<bool> setIsIndeterminate,
-            DownloadParameters downloadParams, string outputFile)
+            DownloadParameters downloadParams, string outputFile, CancellationToken cancellationToken)
         {
             setStatus("Downloading");
             setIsIndeterminate(true);
@@ -922,9 +932,9 @@ namespace TwitchLeecher.Services.Services
 
             try
             {
-                using (WebClient webClient = new WebClient())
+                using (HttpRequestClient webClient = new HttpRequestClient())
                 {
-                    webClient.DownloadFile(clipUrl, partFile);
+                    webClient.DownloadFile(clipUrl, partFile, cancellationToken);
                 }
 
                 File.Move(partFile, outputFile, true);
