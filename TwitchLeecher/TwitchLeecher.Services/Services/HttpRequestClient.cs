@@ -49,7 +49,7 @@ namespace TwitchLeecher.Services.Services
             Send(HttpMethod.Get, url, null, cancellationToken);
 
         // streams straight to disk, for files too big to hold in memory
-        public void DownloadFile(string url, string path)
+        public void DownloadFile(string url, string path, CancellationToken cancellationToken = default)
         {
             using (HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Get, url))
             {
@@ -60,18 +60,18 @@ namespace TwitchLeecher.Services.Services
 
                 try
                 {
-                    using (HttpResponseMessage response = _httpClient.Send(request, HttpCompletionOption.ResponseHeadersRead))
+                    using (HttpResponseMessage response = _httpClient.Send(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken))
                     {
                         response.EnsureSuccessStatusCode();
 
                         using (Stream stream = response.Content.ReadAsStream())
                         using (FileStream file = File.Create(path))
                         {
-                            stream.CopyTo(file);
+                            stream.CopyToAsync(file, cancellationToken).GetAwaiter().GetResult();
                         }
                     }
                 }
-                catch (OperationCanceledException ex)
+                catch (OperationCanceledException ex) when (!cancellationToken.IsCancellationRequested)
                 {
                     throw new HttpRequestException("The request timed out.", ex);
                 }
@@ -102,8 +102,9 @@ namespace TwitchLeecher.Services.Services
 
                 if (body != null)
                 {
-                    // like WebClient.UploadString: the body as UTF-8, with no Content-Type of its own
+                    // like WebClient.UploadString: the body as UTF-8, form-encoded unless told otherwise (Twitch's revoke needs it)
                     request.Content = new ByteArrayContent(Encoding.UTF8.GetBytes(body));
+                    request.Content.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("application/x-www-form-urlencoded");
                 }
 
                 try

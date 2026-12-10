@@ -212,7 +212,9 @@ namespace TwitchLeecher.Services.Services
 
                             if (downloadParams.Video.IsClip)
                             {
-                                DownloadClip(log, setStatus, setIsIndeterminate, downloadParams, outputFile);
+                                DownloadClip(log, setStatus, setIsIndeterminate, downloadParams, outputFile, cancellationToken);
+
+                                cancellationToken.ThrowIfCancellationRequested();
                                 return new List<string>();
                             }
 
@@ -906,7 +908,7 @@ namespace TwitchLeecher.Services.Services
 
         // Clips are one small mp4: no playlist, chunks or ffmpeg step (#37)
         private void DownloadClip(Action<string> log, Action<string> setStatus, Action<bool> setIsIndeterminate,
-            DownloadParameters downloadParams, string outputFile)
+            DownloadParameters downloadParams, string outputFile, CancellationToken cancellationToken)
         {
             setStatus("Downloading");
             setIsIndeterminate(true);
@@ -932,7 +934,7 @@ namespace TwitchLeecher.Services.Services
             {
                 using (HttpRequestClient webClient = new HttpRequestClient())
                 {
-                    webClient.DownloadFile(clipUrl, partFile);
+                    webClient.DownloadFile(clipUrl, partFile, cancellationToken);
                 }
 
                 File.Move(partFile, outputFile, true);
