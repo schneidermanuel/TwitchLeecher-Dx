@@ -980,7 +980,11 @@ namespace TwitchLeecher.Services.Services
             }
 
             var needed = new Dictionary<string, (DriveInfo Drive, long Bytes)>();
-            needed[tempDrive.Name] = (tempDrive, size);
+            // chunks kept from before a pause are already on the drive
+            long kept = Directory.Exists(tempDir)
+                ? new DirectoryInfo(tempDir).EnumerateFiles().Sum(f => f.Length)
+                : 0;
+            needed[tempDrive.Name] = (tempDrive, Math.Max(0, size - kept));
             needed[outputDrive.Name] = (outputDrive, (needed.TryGetValue(outputDrive.Name, out var already) ? already.Bytes : 0) + size);
 
             foreach ((DriveInfo drive, long bytes) in needed.Values)
