@@ -28,6 +28,7 @@ namespace TwitchLeecher.Core.Models
         private bool _cropStart;
         private bool _cropEnd;
         private bool _disableConversion;
+        private bool? _compress;
         private bool _saveVodInfo;
         private bool _downloadChat;
 
@@ -90,6 +91,7 @@ namespace TwitchLeecher.Core.Models
             set
             {
                 SetProperty(ref _selectedQuality, value, nameof(SelectedQuality));
+                FirePropertyChanged(nameof(CanCompress));
                 FirePropertyChanged(nameof(EstimatedSizeStr));
             }
         }
@@ -138,6 +140,7 @@ namespace TwitchLeecher.Core.Models
             {
                 SetProperty(ref _disableConversion, value, nameof(DisableConversion));
                 FirePropertyChanged(nameof(CanCrop));
+                FirePropertyChanged(nameof(CanCompress));
             }
         }
 
@@ -147,6 +150,16 @@ namespace TwitchLeecher.Core.Models
             get { return _saveVodInfo; }
             set { SetProperty(ref _saveVodInfo, value, nameof(SaveVodInfo)); }
         }
+
+        // re-encode after download to save space; null = use Settings > Download > Compress
+        public bool? Compress
+        {
+            get { return _compress; }
+            set { SetProperty(ref _compress, value, nameof(Compress)); }
+        }
+
+        // compressing needs the mp4 conversion and makes no sense for audio only
+        public bool CanCompress => !_disableConversion && !(_selectedQuality?.IsAudioOnly ?? false);
 
         // also save the chat as <video>.chat.txt (#71)
         public bool DownloadChat
@@ -238,18 +251,25 @@ namespace TwitchLeecher.Core.Models
         }
 
         // shortcut: BANDWIDTH is the playlist's advertised (peak) bitrate, so real files are usually somewhat smaller, and container overhead is ignored; upgrade by summing real segment sizes (HEAD requests) if accuracy matters
-        public string EstimatedSizeStr
+        public long EstimatedSizeBytes
         {
             get
             {
                 long bandwidth = _selectedQuality?.Bandwidth ?? 0;
+                return bandwidth <= 0 ? 0 : (long)(bandwidth / 8.0 * CroppedLength.TotalSeconds);
+            }
+        }
 
-                if (bandwidth <= 0)
+        public string EstimatedSizeStr
+        {
+            get
+            {
+                if (EstimatedSizeBytes <= 0)
                 {
                     return "unknown";
                 }
 
-                double bytes = bandwidth / 8.0 * CroppedLength.TotalSeconds;
+                double bytes = EstimatedSizeBytes;
                 string[] units = { "B", "KB", "MB", "GB", "TB" };
                 int unit = 0;
 

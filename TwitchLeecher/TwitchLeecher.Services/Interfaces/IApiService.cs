@@ -18,12 +18,17 @@ namespace TwitchLeecher.Services.Interfaces
 
         Dictionary<TwitchVideoQuality, string> GetPlaylistInfo(string vodId, TwitchVideoAuthInfo vodAuthInfo);
 
+        TwitchStoryboard GetStoryboard(string vodId);
+
         List<TwitchChatMessage> GetChatMessages(string vodId, TimeSpan from, TimeSpan to, Action<TimeSpan> onPage);
         Dictionary<TwitchVideoQuality, string> GetClipQualities(string slug);
 
         bool ChannelExists(string channel);
 
         string GetChannelIdByName(string channel);
+
+        // Helix users: display name and avatar URL, null when the channel is not found
+        (string DisplayName, string ProfileImageUrl)? GetChannelInfo(string channel);
 
         ObservableCollection<TwitchVideo> Search(SearchParameters searchParams);
     }
