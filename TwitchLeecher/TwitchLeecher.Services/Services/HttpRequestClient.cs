@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Net;
 using System.Net.Http;
 using System.Text;
 using System.Threading;
@@ -15,8 +16,9 @@ namespace TwitchLeecher.Services.Services
     /// </summary>
     internal sealed class HttpRequestClient : IDisposable
     {
-        // Default timeout (100s) matches what WebClient used
-        private static readonly HttpClient _httpClient = new HttpClient();
+        // Default timeout (100s) matches what WebClient used. Compressed replies: a chat page is 6 KB instead of 40 KB.
+        private static readonly HttpClient _httpClient =
+            new HttpClient(new SocketsHttpHandler { AutomaticDecompression = DecompressionMethods.All });
 
         private readonly Dictionary<string, string> _headers = new Dictionary<string, string>();
         private readonly List<KeyValuePair<string, string>> _query = new List<KeyValuePair<string, string>>();
