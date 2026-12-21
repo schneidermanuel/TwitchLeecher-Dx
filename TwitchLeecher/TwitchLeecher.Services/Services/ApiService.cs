@@ -1060,8 +1060,7 @@ namespace TwitchLeecher.Services.Services
                         }
                     }.ToString(Newtonsoft.Json.Formatting.None);
 
-                    JToken comments = JObject.Parse(webClient.UploadString(GQL_URL, request))
-                        .SelectToken("$.data.video.comments");
+                    JToken comments = GetChatPage(webClient, request, () => onPage(TimeSpan.FromSeconds(position)));
 
                     JArray edges = comments is JObject ? comments.Value<JArray>("edges") : null;
 
@@ -1117,6 +1116,34 @@ namespace TwitchLeecher.Services.Services
 
                     // shortcut: a single second with more messages than one page loses the overflow; move on so we never loop
                     position = added > 0 ? lastOffset : lastOffset + 1;
+                }
+            }
+        }
+
+        // A failed page must not pass for the end of the chat, or the saved chat stops short without a word.
+        // checkCanceled throws when the download was canceled.
+        private static JToken GetChatPage(WebClient webClient, string request, Action checkCanceled)
+        {
+            const int attempts = 3;
+
+            for (int attempt = 1; ; attempt++)
+            {
+                try
+                {
+                    JObject reply = JObject.Parse(webClient.UploadString(GQL_URL, request));
+                    JToken comments = reply.SelectToken("$.data.video.comments");
+
+                    if (comments is not JObject && reply["errors"] is JArray { Count: > 0 } errors)
+                    {
+                        throw new WebException("Twitch could not load the chat: " + errors[0]?["message"]);
+                    }
+
+                    return comments;
+                }
+                catch (WebException) when (attempt < attempts)
+                {
+                    checkCanceled();
+                    Thread.Sleep(TimeSpan.FromSeconds(2 * attempt));
                 }
             }
         }
