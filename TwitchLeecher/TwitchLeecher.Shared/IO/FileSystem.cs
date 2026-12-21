@@ -36,19 +36,6 @@ namespace TwitchLeecher.Shared.IO
             }
         }
 
-        public static void CopyFile(string sourceFile, string targetDir, string newFileName = null)
-        {
-            CreateDirectory(targetDir);
-
-            FileInfo fileInfo = new FileInfo(sourceFile);
-
-            string targetFile = Path.Combine(targetDir, newFileName ?? fileInfo.Name);
-
-            ResetFileAttributes(targetFile);
-
-            File.Copy(fileInfo.FullName, targetFile, true);
-        }
-
         public static void CreateDirectory(string directory)
         {
             DirectoryInfo dirInfo = new DirectoryInfo(directory);
