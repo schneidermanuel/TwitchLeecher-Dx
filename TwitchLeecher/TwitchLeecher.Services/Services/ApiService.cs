@@ -34,7 +34,6 @@ namespace TwitchLeecher.Services.Services
         private const string REVOKE_URL = "https://id.twitch.tv/oauth2/revoke";
         private const string USERS_URL = "https://api.twitch.tv/helix/users";
         private const string VIDEOS_URL = "https://api.twitch.tv/helix/videos";
-        private const string CHANNELS_URL = "https://api.twitch.tv/helix/channels";
         private const string CLIPS_URL = "https://api.twitch.tv/helix/clips";
         // v2 + supported_codecs is what the Twitch web player uses; v1 never lists HEVC/AV1 renditions (#48)
         private const string PLAYLISTS_URL = "https://usher.ttvnw.net/vod/v2/{0}.m3u8";
@@ -297,29 +296,7 @@ namespace TwitchLeecher.Services.Services
 
                             if (!string.IsNullOrWhiteSpace(id))
                             {
-                                using (HttpRequestClient webClientChannel = CreateApiWebClient())
-                                {
-                                    webClientChannel.AddQuery("broadcaster_id", id);
-
-                                    try
-                                    {
-                                        WaitForNextRequest();
-
-                                        _ = webClientChannel.DownloadString(CHANNELS_URL);
-
-                                        SetNextRequestTime(webClient);
-
-                                        return id;
-                                    }
-                                    catch (HttpRequestException)
-                                    {
-                                        return null;
-                                    }
-                                    catch (Exception)
-                                    {
-                                        throw;
-                                    }
-                                }
+                                return id;
                             }
                         }
                     }
@@ -342,7 +319,7 @@ namespace TwitchLeecher.Services.Services
             if (searchType == SearchType.Channel)
             {
                 return SearchChannel(
-                    searchParams.Channel,
+                    GetChannelIdByName(searchParams.Channel),
                     searchParams.VideoType,
                     searchParams.LoadLimitType,
                     searchParams.LoadFrom.Value,
@@ -379,7 +356,9 @@ namespace TwitchLeecher.Services.Services
                 _preferencesService.CurrentPreferences.SearchFavouriteChannels.ToArray();
             foreach (var channel in favoriteChannels)
             {
-                if (!ChannelExists(channel))
+                string channelId = GetChannelIdByName(channel);
+
+                if (channelId == null)
                 {
                     var message = $"Can't load videos from channel '{channel}'";
                     _eventAggregator.GetEvent<LogEvent>().PublishOnUiThread(message);
@@ -387,7 +366,7 @@ namespace TwitchLeecher.Services.Services
                 }
 
                 var videos = SearchChannel(
-                    channel,
+                    channelId,
                     videoType,
                     LoadLimitType.Timespan,
                     loadFrom,
@@ -408,7 +387,7 @@ namespace TwitchLeecher.Services.Services
         }
 
         private ObservableCollection<TwitchVideo> SearchChannel(
-            string channel,
+            string channelId,
             VideoType videoType,
             LoadLimitType loadLimit,
             DateTime loadFrom,
@@ -416,13 +395,6 @@ namespace TwitchLeecher.Services.Services
             int loadLastVods
         )
         {
-            if (string.IsNullOrWhiteSpace(channel))
-            {
-                throw new ArgumentNullException(nameof(channel));
-            }
-
-            string channelId = GetChannelIdByName(channel);
-
             if (videoType == VideoType.Clip)
             {
                 return SearchChannelClips(channelId, loadLimit, loadFrom, loadTo, loadLastVods);
@@ -499,10 +471,9 @@ namespace TwitchLeecher.Services.Services
                                 "pagination"
                             );
 
-                            if (paginationJson.ContainsKey("cursor"))
-                            {
-                                cursor = paginationJson.Value<string>("cursor");
-                            }
+                            // no cursor = last page; asking again would return the first page
+                            cursor = paginationJson?.Value<string>("cursor");
+                            stop = string.IsNullOrWhiteSpace(cursor);
 
                             foreach (JObject videoJson in videosJson)
                             {
