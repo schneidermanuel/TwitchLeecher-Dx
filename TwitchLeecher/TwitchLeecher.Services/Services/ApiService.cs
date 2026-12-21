@@ -10,6 +10,7 @@ using System.Net.Http;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
+using System.Threading.Tasks;
 using System.Web;
 using Newtonsoft.Json.Linq;
 using TwitchLeecher.Core.Constants;
@@ -351,39 +352,78 @@ namespace TwitchLeecher.Services.Services
             DateTime loadTo
         )
         {
-            var results = new ObservableCollection<TwitchVideo>();
-            var favoriteChannels =
+            string[] favoriteChannels =
                 _preferencesService.CurrentPreferences.SearchFavouriteChannels.ToArray();
-            foreach (var channel in favoriteChannels)
+            Dictionary<string, string> channelIds = GetChannelIdsByName(favoriteChannels);
+            var videos = new IEnumerable<TwitchVideo>[favoriteChannels.Length];
+
+            try
             {
-                string channelId = GetChannelIdByName(channel);
-
-                if (channelId == null)
+                // shortcut: 4 at once, raise it if long favourites lists are still slow and Twitch allows more
+                Parallel.For(0, favoriteChannels.Length, new ParallelOptions { MaxDegreeOfParallelism = 4 }, i =>
                 {
-                    var message = $"Can't load videos from channel '{channel}'";
-                    _eventAggregator.GetEvent<LogEvent>().PublishOnUiThread(message);
-                    continue;
+                    videos[i] = channelIds.TryGetValue(favoriteChannels[i], out string channelId)
+                        ? SearchChannel(channelId, videoType, LoadLimitType.Timespan, loadFrom, loadTo, 0)
+                        : Enumerable.Empty<TwitchVideo>();
+                });
+            }
+            catch (AggregateException ex)
+            {
+                // the first real error, as when the channels were searched one after the other
+                System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(ex.InnerExceptions[0]).Throw();
+            }
+
+            foreach (string channel in favoriteChannels.Where(c => !channelIds.ContainsKey(c)))
+            {
+                _eventAggregator.GetEvent<LogEvent>().PublishOnUiThread($"Can't load videos from channel '{channel}'");
+            }
+
+            return new ObservableCollection<TwitchVideo>(
+                videos.SelectMany(v => v).OrderByDescending(video => video.RecordedDate)
+            );
+        }
+
+        // Twitch looks up to 100 channels up in one request; channels it doesn't know are left out
+        private Dictionary<string, string> GetChannelIdsByName(string[] channels)
+        {
+            var ids = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+
+            foreach (string[] names in channels.Where(c => !string.IsNullOrWhiteSpace(c)).Chunk(100))
+            {
+                try
+                {
+                    using (HttpRequestClient webClient = CreateApiWebClient())
+                    {
+                        WaitForNextRequest();
+
+                        string result = webClient.DownloadString(
+                            USERS_URL + "?" + string.Join("&", names.Select(n => "login=" + Uri.EscapeDataString(n)))
+                        );
+
+                        SetNextRequestTime(webClient);
+
+                        foreach (JToken user in JObject.Parse(result).Value<JArray>("data"))
+                        {
+                            ids[user.Value<string>("login")] = user.Value<string>("id");
+                        }
+                    }
                 }
-
-                var videos = SearchChannel(
-                    channelId,
-                    videoType,
-                    LoadLimitType.Timespan,
-                    loadFrom,
-                    loadTo,
-                    0
-                );
-                foreach (TwitchVideo video in videos)
+                catch (HttpRequestException)
                 {
-                    results.Add(video);
+                    // one name Twitch doesn't accept fails the whole request: look these up one by one
+                    foreach (string name in names)
+                    {
+                        string id = GetChannelIdByName(name);
+
+                        if (id != null)
+                        {
+                            ids[name] = id;
+                        }
+                    }
                 }
             }
 
-            results = new ObservableCollection<TwitchVideo>(
-                results.OrderByDescending(video => video.RecordedDate)
-            );
-
-            return results;
+            return ids;
         }
 
         private ObservableCollection<TwitchVideo> SearchChannel(
