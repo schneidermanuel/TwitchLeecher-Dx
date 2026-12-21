@@ -107,7 +107,11 @@ public partial class App : Application
             if (Array.Exists(desktop.Args ?? [], arg => arg == AutoStart.MinimizedArg))
             {
                 // the lifetime shows MainWindow when it starts; assigning it afterwards keeps it hidden in the tray
-                Dispatcher.UIThread.Post(() => desktop.MainWindow = mainWindow);
+                Dispatcher.UIThread.Post(() =>
+                {
+                    desktop.MainWindow = mainWindow;
+                    mainWindow.Start();
+                });
             }
             else
             {

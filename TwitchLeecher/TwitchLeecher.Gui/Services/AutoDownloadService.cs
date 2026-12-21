@@ -553,7 +553,11 @@ namespace TwitchLeecher.Gui.Services
         private void SaveSeen()
         {
             Directory.CreateDirectory(AppDataFolder);
-            File.WriteAllText(SeenFile, JsonSerializer.Serialize(_seen, WatchedSearchesJson.Default.DictionaryStringHashSetString));
+
+            // write then rename: a half-written file would make every search start over and miss new videos
+            string tempFile = SeenFile + ".tmp";
+            File.WriteAllText(tempFile, JsonSerializer.Serialize(_seen, WatchedSearchesJson.Default.DictionaryStringHashSetString));
+            File.Move(tempFile, SeenFile, true);
         }
 
         // One tab-separated line per event; ReadActivity parses it back for the Recent activity list.
