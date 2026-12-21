@@ -190,7 +190,7 @@
                                                        TextTrimming="CharacterEllipsis" />
                                             <StackPanel Grid.Column="1" Orientation="Horizontal">
                                                 <!-- Downloading -->
-                                                <Button Classes="dl" IsVisible="{Binding IsDownloading}"
+                                                <Button Classes="dl" IsVisible="{Binding CanPause}"
                                                         Command="{Binding $parent[ItemsControl].((viewModels:DownloadsViewModel)DataContext).PauseDownloadCommand}"
                                                         CommandParameter="{Binding Id}">
                                                     <StackPanel Orientation="Horizontal">

@@ -32,7 +32,8 @@ namespace TwitchLeecher.Services.Services
         private const int DOWNLOAD_RETRY_TIME = 5;
 
         // one shared client so segment downloads reuse connections instead of a new TLS handshake per chunk
-        private static readonly HttpClient _httpClient = new HttpClient();
+        // 10 minutes: the default 100 s is too short for a 1080p60 chunk on a slow line
+        private static readonly HttpClient _httpClient = new HttpClient { Timeout = TimeSpan.FromMinutes(10) };
 
         #endregion Constants
 
@@ -263,6 +264,9 @@ namespace TwitchLeecher.Services.Services
 
                             cancellationToken.ThrowIfCancellationRequested();
 
+                            // joining uses up the chunks, so from here on it is finish or cancel
+                            download.SetChunksDone();
+
                             stage = "Couldn't create the output folder";
                             CheckOutputDirectory(log, Path.GetDirectoryName(outputFile));
 
@@ -287,7 +291,7 @@ namespace TwitchLeecher.Services.Services
                                 {
                                     // the temp folder is wiped afterwards; keep the unconverted video instead of losing the download (#49)
                                     string fallbackFile = Path.ChangeExtension(outputFile, ".ts");
-                                    _processingService.ConcatParts(log, setStatus, setProgress, vodPlaylist, fallbackFile);
+                                    _processingService.ConcatParts(log, setStatus, setProgress, vodPlaylist, fallbackFile, cancellationToken);
                                     log(Environment.NewLine + Environment.NewLine + "Conversion failed, kept unconverted video as '" + fallbackFile + "'");
                                     throw;
                                 }
@@ -296,7 +300,7 @@ namespace TwitchLeecher.Services.Services
                             {
                                 stage = "Joining chunks failed";
                                 processingWarnings = _processingService.ConcatParts(log, setStatus, setProgress,
-                                    vodPlaylist, disableConversion ? outputFile : concatFile);
+                                    vodPlaylist, disableConversion ? outputFile : concatFile, cancellationToken);
 
                                 if (!disableConversion)
                                 {
@@ -305,9 +309,9 @@ namespace TwitchLeecher.Services.Services
                                     try
                                     {
                                         _processingService.ConvertVideo(log, setStatus, setProgress, setIsIndeterminate,
-                                            concatFile, outputFile, cropInfo);
+                                            concatFile, outputFile, cropInfo, cancellationToken);
                                     }
-                                    catch (Exception) when (keepTsOnFailure && File.Exists(concatFile))
+                                    catch (Exception ex) when (ex is not OperationCanceledException && keepTsOnFailure && File.Exists(concatFile))
                                     {
                                         // the temp folder is wiped afterwards; keep the merged video instead of losing the download (#49)
                                         string fallbackFile = Path.ChangeExtension(outputFile, ".ts");
@@ -344,6 +348,8 @@ namespace TwitchLeecher.Services.Services
                             setIsIndeterminate(false);
 
                             bool pausing = task.IsCanceled && download.PauseRequested;
+                            // the finished chunks are worth keeping: Resume carries on from them once the network is back
+                            bool interrupted = task.IsFaulted && stage == "Network error" && !download.CancelRequested;
                             download.PauseRequested = false;
                             download.CancelRequested = false;
 
@@ -359,7 +365,7 @@ namespace TwitchLeecher.Services.Services
                                 }
                             }
 
-                            if (!pausing)
+                            if (!pausing && !interrupted)
                             {
                                 log(Environment.NewLine + Environment.NewLine +
                                     "Starting temporary download folder cleanup!");
@@ -375,6 +381,14 @@ namespace TwitchLeecher.Services.Services
                                 setDownloadState(DownloadState.Paused);
                                 log(Environment.NewLine + Environment.NewLine +
                                     "Download task was paused! Finished chunks are kept in '" + tempDir + "'.");
+                            }
+                            else if (interrupted)
+                            {
+                                download.SetFailureReason(failureReason);
+                                setDownloadState(DownloadState.Paused);
+                                log(Environment.NewLine + Environment.NewLine + "Download task was interrupted! (" +
+                                    failureReason + ") Finished chunks are kept in '" + tempDir + "'.");
+                                log(Environment.NewLine + Environment.NewLine + task.Exception);
                             }
                             else if (task.IsFaulted)
                             {
@@ -754,7 +768,8 @@ namespace TwitchLeecher.Services.Services
                             catch (Exception ex) when (!cancellationToken.IsCancellationRequested &&
                                                        ex is HttpRequestException or TaskCanceledException or IOException)
                             {
-                                if (ex is HttpRequestException { StatusCode: not null })
+                                // 403/404/410: Twitch answers so for chunks it no longer has; other statuses (429, 5xx) are worth a retry
+                                if (ex is HttpRequestException { StatusCode: HttpStatusCode.Forbidden or HttpStatusCode.NotFound or HttpStatusCode.Gone })
                                 {
                                     warnings.Add("Video contains missing frames");
                                     log($"{Environment.NewLine}File '{part.RemoteFile}' is not available, skipping");
@@ -1149,7 +1164,7 @@ namespace TwitchLeecher.Services.Services
                 {
                     download.SetDownloadState(DownloadState.Paused);
                 }
-                else if (download.DownloadState == DownloadState.Downloading &&
+                else if (download.CanPause &&
                          _downloadTasks.TryGetValue(id, out DownloadTask downloadTask))
                 {
                     // The continuation sees PauseRequested and parks the item as Paused, keeping its chunks.

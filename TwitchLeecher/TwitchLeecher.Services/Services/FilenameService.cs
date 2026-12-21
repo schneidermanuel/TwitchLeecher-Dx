@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Globalization;
 using System.IO;
+using System.Text;
 using TwitchLeecher.Core.Models;
 using TwitchLeecher.Services.Interfaces;
 using TwitchLeecher.Shared.Extensions;
@@ -81,6 +82,30 @@ namespace TwitchLeecher.Services.Services
             return filename;
         }
 
+        // Windows allows 255 characters per name, Linux and macOS 255 bytes (a Japanese character is 3).
+        // 200 leaves room for the extension and for ".compressing.mp4", ".chat.html" and ".info.json".
+        private const int MAX_NAME_LENGTH = 200;
+
+        private static string LimitLength(string name)
+        {
+            int length = 0;
+            int end = 0;
+
+            foreach (Rune rune in name.EnumerateRunes())
+            {
+                length += OperatingSystem.IsWindows() ? rune.Utf16SequenceLength : rune.Utf8SequenceLength;
+
+                if (length > MAX_NAME_LENGTH)
+                {
+                    return name.Substring(0, end).TrimEnd(' ', '.');
+                }
+
+                end += rune.Utf16SequenceLength;
+            }
+
+            return name;
+        }
+
         public string EnsureExtension(string filename, bool disableConversion)
         {
             if (string.IsNullOrWhiteSpace(filename))
@@ -88,6 +113,14 @@ namespace TwitchLeecher.Services.Services
                 return filename;
             }
 
+            filename = AddExtension(filename, disableConversion);
+            string extension = Path.GetExtension(filename);
+
+            return LimitLength(filename.Substring(0, filename.Length - extension.Length)) + extension;
+        }
+
+        private static string AddExtension(string filename, bool disableConversion)
+        {
             if (disableConversion)
             {
                 // .ts by default; .mp4 stays, for Twitch's newer VODs whose stream is MP4. (Before, ".mp4" became

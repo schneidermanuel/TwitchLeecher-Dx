@@ -235,7 +235,7 @@ namespace TwitchLeecher.Gui.ViewModels
             SummarySize = size;
             OverallProgress = totalBytes > 0 ? (double)doneBytes / totalBytes * 100 : 0;
             HasDownloads = downloads.Count > 0;
-            CanPauseAll = downloads.Any(d => d.IsDownloading || d.IsQueued) || !downloads.Any(d => d.IsPaused);
+            CanPauseAll = downloads.Any(d => d.CanPause || d.IsQueued) || !downloads.Any(d => d.IsPaused);
         }
 
         private static void AddCount(List<string> counts, int count, string label)
@@ -289,7 +289,7 @@ namespace TwitchLeecher.Gui.ViewModels
 
             foreach (TwitchVideoDownload download in Downloads.ToList())
             {
-                if (pause && (download.IsDownloading || download.IsQueued))
+                if (pause && (download.CanPause || download.IsQueued))
                 {
                     RunForId(download.Id, _downloadService.Pause);
                 }
