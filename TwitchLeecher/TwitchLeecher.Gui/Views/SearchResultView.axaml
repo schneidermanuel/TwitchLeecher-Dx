@@ -411,6 +411,10 @@
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
+
+                <Button Classes="outline" Height="30" Padding="16,0" Margin="6,10" HorizontalAlignment="Center"
+                        IsVisible="{Binding HasMore}" Content="{Binding ShowMoreText}"
+                        Command="{Binding ShowMoreCommand}" />
             </StackPanel>
         </ScrollViewer>
     </DockPanel>

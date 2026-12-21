@@ -35,6 +35,7 @@ namespace TwitchLeecher.Gui.ViewModels
         private readonly object _commandLockObject;
 
         private ICommand _viewCommand;
+        private ICommand _showMoreCommand;
         private ICommand _downloadCommand;
         private ICommand _seachCommand;
 
@@ -53,6 +54,10 @@ namespace TwitchLeecher.Gui.ViewModels
         private int _sortIndex;
         private bool _isListView;
         private List<TwitchVideo> _displayed = new List<TwitchVideo>();
+
+        // Every card on the page loads its thumbnail and sub-only check, on screen or not, so show one page at a time.
+        private const int PAGE_SIZE = 60;
+        private readonly ObservableCollection<TwitchVideo> _shown = new ObservableCollection<TwitchVideo>();
         private List<TwitchVideo> _hookedVideos = new List<TwitchVideo>();
         private ObservableCollection<TwitchVideo> _hookedCollection;
 
@@ -235,9 +240,15 @@ namespace TwitchLeecher.Gui.ViewModels
         }
 
         // only the visible layout gets items, so the hidden one never builds cards or loads thumbnails
-        public List<TwitchVideo> GridVideos => _isListView ? null : _displayed;
+        public ObservableCollection<TwitchVideo> GridVideos => _isListView ? null : _shown;
 
-        public List<TwitchVideo> ListVideos => _isListView ? _displayed : null;
+        public ObservableCollection<TwitchVideo> ListVideos => _isListView ? _shown : null;
+
+        public bool HasMore => _shown.Count < _displayed.Count;
+
+        public string ShowMoreText => "Show more (" + (_displayed.Count - _shown.Count) + " left)";
+
+        public ICommand ShowMoreCommand => _showMoreCommand ??= new DelegateCommand(() => ShowUpTo(_shown.Count + PAGE_SIZE));
 
         public bool AllSelected
         {
@@ -603,6 +614,17 @@ namespace TwitchLeecher.Gui.ViewModels
             return downloadedChanged;
         }
 
+        private void ShowUpTo(int count)
+        {
+            foreach (TwitchVideo video in _displayed.Take(count).Skip(_shown.Count).ToList())
+            {
+                _shown.Add(video);
+            }
+
+            FirePropertyChanged(nameof(HasMore));
+            FirePropertyChanged(nameof(ShowMoreText));
+        }
+
         private void RefreshDisplayed()
         {
             IEnumerable<TwitchVideo> videos = Videos ?? Enumerable.Empty<TwitchVideo>();
@@ -622,8 +644,11 @@ namespace TwitchLeecher.Gui.ViewModels
 
             _displayed = videos.ToList();
 
-            FirePropertyChanged(nameof(GridVideos));
-            FirePropertyChanged(nameof(ListVideos));
+            // a refresh of the same results (sorting, a finished download) keeps the pages already opened
+            int count = Math.Max(PAGE_SIZE, _shown.Count);
+            _shown.Clear();
+            ShowUpTo(count);
+
             FirePropertyChanged(nameof(SearchTitle));
             FirePropertyChanged(nameof(SearchSummary));
             FireSelectionChanged();
@@ -740,6 +765,7 @@ namespace TwitchLeecher.Gui.ViewModels
                 _hookedCollection.CollectionChanged += Videos_CollectionChanged;
             }
 
+            _shown.Clear();
             RefreshStatuses();
             RefreshDisplayed();
         }
