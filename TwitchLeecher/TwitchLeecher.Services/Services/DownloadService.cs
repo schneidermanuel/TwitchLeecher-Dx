@@ -281,9 +281,9 @@ namespace TwitchLeecher.Services.Services
 
                             IEnumerable<string> processingWarnings;
 
-                            // shortcut: crop-start needs input-side -ss, which cannot seek on a pipe, so it keeps the
-                            // merged temp file; revisit if ffmpeg gains seekable stdin or crop-start moves to output -ss
-                            if (!disableConversion && !cropInfo.CropStart)
+                            // shortcut: a cropped start with MP4 chunks still needs the merged temp file, because ffmpeg
+                            // seeks badly in a playlist of those; revisit if a newer ffmpeg does better
+                            if (!disableConversion && (!cropInfo.CropStart || vodPlaylist.InitSegment == null))
                             {
                                 stage = "Conversion failed";
                                 try

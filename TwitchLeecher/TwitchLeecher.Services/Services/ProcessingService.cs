@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Text;
@@ -16,6 +17,8 @@ namespace TwitchLeecher.Services.Services
 {
     internal class ProcessingService : IProcessingService
     {
+        private const string PLAYLIST_FILE = "chunks.m3u8";
+
         #region Constants
 
         public string FFMPEGExe =>
@@ -107,14 +110,17 @@ namespace TwitchLeecher.Services.Services
             string outputFile, CropInfo cropInfo, CancellationToken cancellationToken)
         {
             // Streams init segment + chunks (the exact bytes ConcatParts would write) into ffmpeg's stdin, so no
-            // merged intermediate file is needed. stdin is not seekable, so the input-side -ss used for CropStart
-            // cannot work here; callers must use ConcatParts + ConvertVideo when CropStart is set.
+            // merged intermediate file is needed. stdin is not seekable, so for CropStart ffmpeg reads the chunks
+            // through a playlist instead.
+            var warnings = new List<string>();
+
             if (cropInfo.CropStart)
             {
-                throw new InvalidOperationException("Streaming conversion does not support CropStart.");
+                string playlistFile = WriteLocalPlaylist(vodPlaylist, warnings);
+                RunFfmpeg(log, setStatus, setProgress, setIsIndeterminate, playlistFile, Path.GetFullPath(outputFile), cropInfo,
+                    null, cancellationToken);
+                return warnings;
             }
-
-            var warnings = new List<string>();
 
             RunFfmpeg(log, setStatus, setProgress, setIsIndeterminate, null, outputFile, cropInfo, stdin =>
             {
@@ -158,6 +164,35 @@ namespace TwitchLeecher.Services.Services
             }, cancellationToken);
 
             return warnings;
+        }
+
+        // Seeking in the merged .ts lost the picture up to the next keyframe (up to 2 s of sound only); through a playlist
+        // ffmpeg starts at the keyframe before the cut. Only for .ts chunks: with MP4 ones it is the other way round.
+        private static string WriteLocalPlaylist(TwitchPlaylist vodPlaylist, List<string> warnings)
+        {
+            if (vodPlaylist.InitSegment != null)
+            {
+                throw new InvalidOperationException("MP4 chunks must be merged before they are cropped.");
+            }
+
+            StringBuilder sb = new StringBuilder("#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-TARGETDURATION:" +
+                (int)Math.Ceiling(vodPlaylist.Max(p => p.Length)) + "\n#EXT-X-PLAYLIST-TYPE:VOD\n");
+
+            foreach (TwitchPlaylistPart part in vodPlaylist)
+            {
+                if (!File.Exists(part.LocalFile))
+                {
+                    warnings.Add($"Warning: missing VOD segment: {part.LocalFile}");
+                    continue;
+                }
+
+                sb.Append("#EXTINF:").Append(part.Length.ToString(CultureInfo.InvariantCulture)).Append(",\n")
+                    .Append(Path.GetFileName(part.LocalFile)).Append('\n');
+            }
+
+            string playlistFile = Path.Combine(Path.GetDirectoryName(vodPlaylist[0].LocalFile), PLAYLIST_FILE);
+            File.WriteAllText(playlistFile, sb.Append("#EXT-X-ENDLIST\n").ToString());
+            return playlistFile;
         }
 
         // Copies a chunk into ffmpeg's stdin and deletes it. Returns false if ffmpeg closed its input early.
@@ -207,6 +242,13 @@ namespace TwitchLeecher.Services.Services
                 UseShellExecute = false,
                 CreateNoWindow = true
             };
+
+            if (!piped && Path.GetFileName(sourceFile) == PLAYLIST_FILE)
+            {
+                // run in the chunk folder: ffmpeg reads a full playlist path as a URL, and a "#" or "?" in it breaks that
+                psi.WorkingDirectory = Path.GetDirectoryName(sourceFile);
+                sourceFile = PLAYLIST_FILE;
+            }
 
             // ffmpeg reads stdin for interactive commands; inherited garbage there corrupted conversions (#92)
             psi.ArgumentList.Add("-nostdin");
