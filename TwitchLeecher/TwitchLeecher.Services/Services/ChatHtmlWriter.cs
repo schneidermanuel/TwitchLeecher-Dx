@@ -1,8 +1,10 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using System.Net;
 using System.Text;
+using System.Text.Encodings.Web;
 using System.Text.RegularExpressions;
 using TwitchLeecher.Core.Models;
 using TwitchLeecher.Shared.Extensions;
@@ -33,6 +35,7 @@ namespace TwitchLeecher.Services.Services
             IReadOnlyDictionary<string, string> emoteSources)
         {
             StringBuilder sb = new StringBuilder();
+            EmbeddedImages embedded = new EmbeddedImages();
 
             sb.Append("<!DOCTYPE html>\n<html><head><meta charset=\"utf-8\"><title>")
                 .Append(WebUtility.HtmlEncode(title)).Append(" - Chat</title><style>\n")
@@ -60,8 +63,8 @@ namespace TwitchLeecher.Services.Services
                     else if (emoteSources == null || emoteSources.TryGetValue(f.EmoteId, out src))
                     {
                         string code = WebUtility.HtmlEncode(f.Text);
-                        sb.Append("<img src=\"").Append(WebUtility.HtmlEncode(src ?? EmoteUrl(f.EmoteId)))
-                            .Append("\" alt=\"").Append(code).Append("\" title=\"").Append(code).Append("\">");
+                        sb.Append("<img").Append(embedded.SrcAttribute(src ?? EmoteUrl(f.EmoteId)))
+                            .Append(" alt=\"").Append(code).Append("\" title=\"").Append(code).Append("\">");
                     }
                     else
                     {
@@ -72,7 +75,50 @@ namespace TwitchLeecher.Services.Services
                 sb.Append("</p>\n");
             }
 
+            embedded.AppendScript(sb);
+
             return sb.Append("</body></html>\n").ToString();
+        }
+
+        // Embedded images (data: URIs) are written once, in a script at the end of the page, and each use refers to its
+        // number. Writing them out at every use made pages of hundreds of MB, and too big to build for a long chat.
+        private sealed class EmbeddedImages
+        {
+            private readonly Dictionary<string, int> _numbers = new Dictionary<string, int>();
+
+            public string SrcAttribute(string src)
+            {
+                if (!src.StartsWith("data:", StringComparison.Ordinal))
+                {
+                    return " src=\"" + WebUtility.HtmlEncode(src) + "\"";
+                }
+
+                if (!_numbers.TryGetValue(src, out int number))
+                {
+                    number = _numbers.Count;
+                    _numbers[src] = number;
+                }
+
+                return " data-i=\"" + number.ToString(CultureInfo.InvariantCulture) + "\"";
+            }
+
+            public void AppendScript(StringBuilder sb)
+            {
+                if (_numbers.Count == 0)
+                {
+                    return;
+                }
+
+                sb.Append("<script>\nconst images=[\n");
+
+                foreach (string src in _numbers.OrderBy(n => n.Value).Select(n => n.Key))
+                {
+                    // the type part comes from a web server, so escape it for the script
+                    sb.Append('"').Append(JavaScriptEncoder.Default.Encode(src)).Append("\",\n");
+                }
+
+                sb.Append("];\nfor(const e of document.querySelectorAll(\"img[data-i]\"))e.src=images[e.dataset.i];\n</script>\n");
+            }
         }
 
         // Returns "#RRGGBB" readable on the dark background: the user's colour (or a stable palette pick), lightened if too dark
