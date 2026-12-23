@@ -12,7 +12,9 @@ public class ImageHelper
     // shortcut: fixed limit of 4 parallel thumbnail downloads, make configurable if slow links need it
     private static readonly SemaphoreSlim Gate = new SemaphoreSlim(4);
     // shared: a client per thumbnail opened a new connection (and socket) for every search result
-    private static readonly HttpClient Client = new HttpClient();
+    // reconnects now and then, so a changed server address is noticed while the app sits in the tray for days
+    private static readonly HttpClient Client =
+        new HttpClient(new SocketsHttpHandler { PooledConnectionLifetime = TimeSpan.FromMinutes(15) });
 
     public static async Task<Bitmap> LoadFromWeb(Uri url)
     {

@@ -18,7 +18,12 @@ namespace TwitchLeecher.Services.Services
     {
         // Default timeout (100s) matches what WebClient used. Compressed replies: a chat page is 6 KB instead of 40 KB.
         private static readonly HttpClient _httpClient =
-            new HttpClient(new SocketsHttpHandler { AutomaticDecompression = DecompressionMethods.All });
+            new HttpClient(new SocketsHttpHandler
+            {
+                AutomaticDecompression = DecompressionMethods.All,
+                // the app can sit in the tray for days: reconnect now and then, or a changed server address is never noticed
+                PooledConnectionLifetime = TimeSpan.FromMinutes(15)
+            });
 
         private readonly Dictionary<string, string> _headers = new Dictionary<string, string>();
         private readonly List<KeyValuePair<string, string>> _query = new List<KeyValuePair<string, string>>();
