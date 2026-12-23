@@ -154,7 +154,7 @@ namespace TwitchLeecher.Gui.Services
             });
             if (result.Any())
             {
-                dialogCompleteCallback(false, result.First().Path.AbsolutePath);
+                dialogCompleteCallback(false, result.First().Path.LocalPath);
                 return;
             }
 
