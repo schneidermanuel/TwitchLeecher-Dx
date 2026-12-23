@@ -20,6 +20,7 @@ namespace TwitchLeecher.Gui.Services
         private readonly ILogService _logService;
 
         private bool _busy;
+        private bool _errorOpen;
 
         #endregion Fields
 
@@ -52,8 +53,14 @@ namespace TwitchLeecher.Gui.Services
                 {
                     MainWindow owner = _kernel.Get<MainWindow>();
 
-                    // centre over the main window; when it is minimised or hidden, centre on its screen instead
-                    if (!owner.IsVisible || owner.WindowState == WindowState.Minimized)
+                    // a dialog can't open on a window hidden in the tray, so bring that back first
+                    if (!owner.IsVisible)
+                    {
+                        owner.Show();
+                    }
+
+                    // centre over the main window; when it is minimised, centre on its screen instead
+                    if (owner.WindowState == WindowState.Minimized)
                     {
                         msg.WindowStartupLocation = WindowStartupLocation.CenterScreen;
                     }
@@ -72,6 +79,32 @@ namespace TwitchLeecher.Gui.Services
             }
 
             string logFile = _logService.LogException(ex);
+
+            Dispatcher.UIThread.Post(async () =>
+            {
+                // one at a time: a fault that repeats must not stack up windows
+                if (_errorOpen)
+                {
+                    return;
+                }
+
+                _errorOpen = true;
+
+                try
+                {
+                    await ShowMessageBox("Something went wrong: " + ex.GetBaseException().Message +
+                        (logFile == null ? "" : Environment.NewLine + Environment.NewLine + "Details are in " + logFile), "Error", MessageBoxButton.OK, MessageBoxImage.Error);
+                }
+                catch (Exception boxError)
+                {
+                    // e.g. the main window is already closed
+                    _logService.LogException(boxError);
+                }
+                finally
+                {
+                    _errorOpen = false;
+                }
+            });
         }
 
         public async void ShowFolderBrowserDialog(string folder, Action<bool, string> dialogCompleteCallback)

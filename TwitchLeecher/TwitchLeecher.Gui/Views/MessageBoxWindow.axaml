@@ -14,7 +14,7 @@
         CanResize="False"
         WindowStartupLocation="CenterOwner"
         Width="450"
-        Height="180">
+        SizeToContent="Height" MinHeight="180" MaxHeight="420">
     <Design.DataContext>
         <viewModels:MessageBoxViewModel />
     </Design.DataContext>
