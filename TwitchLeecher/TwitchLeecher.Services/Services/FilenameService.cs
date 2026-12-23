@@ -132,13 +132,13 @@ namespace TwitchLeecher.Services.Services
 
                 return filename.EndsWith(".mkv") ? Path.ChangeExtension(filename, ".ts") : filename + ".ts";
             }
-            else if (!disableConversion && (!filename.EndsWith(".mp4") && !filename.EndsWith(".mkv")))
-            {
-                return filename + ".mp4";
-            }
-            else if (!disableConversion && filename.EndsWith(".ts"))
+            else if (filename.EndsWith(".ts"))
             {
                 return Path.ChangeExtension(filename, ".mp4");
+            }
+            else if (!filename.EndsWith(".mp4") && !filename.EndsWith(".mkv"))
+            {
+                return filename + ".mp4";
             }
 
             return filename;

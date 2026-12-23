@@ -87,7 +87,7 @@ public class FilenameServiceTests
     [InlineData("clip", false, "clip.mp4")]
     [InlineData("clip.mp4", false, "clip.mp4")]
     [InlineData("clip.mkv", false, "clip.mkv")]
-    [InlineData("clip.ts", false, "clip.ts.mp4")] // shortcut: current behaviour, .ts is not swapped when conversion is on
+    [InlineData("clip.ts", false, "clip.mp4")] // a typed .ts name becomes .mp4 when conversion is on
     [InlineData("clip", true, "clip.ts")]
     [InlineData("clip.ts", true, "clip.ts")]
     [InlineData("clip.mp4", true, "clip.mp4")] // .mp4 is kept when conversion is off (#129)

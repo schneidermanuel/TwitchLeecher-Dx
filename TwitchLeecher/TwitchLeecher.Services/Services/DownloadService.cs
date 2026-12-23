@@ -326,6 +326,8 @@ namespace TwitchLeecher.Services.Services
                                 }
                             }
 
+                            stage = "Couldn't finish the video";
+
                             List<string> warnings = new List<string>();
                             warnings.AddRange(downloadWarnings);
                             warnings.AddRange(processingWarnings);
@@ -364,11 +366,6 @@ namespace TwitchLeecher.Services.Services
                             if (task.IsFaulted)
                             {
                                 failureReason = GetFailureReason(stage, task.Exception);
-
-                                if (stage == "Conversion failed" && KeepConcatFile(concatFile, outputFile, log))
-                                {
-                                    failureReason += "; kept .ts";
-                                }
                             }
 
                             if (!pausing && !interrupted)
@@ -379,8 +376,6 @@ namespace TwitchLeecher.Services.Services
 
                                 setProgress(100);
                             }
-
-                            bool success = false;
 
                             if (pausing)
                             {
@@ -415,7 +410,6 @@ namespace TwitchLeecher.Services.Services
                             }
                             else
                             {
-                                success = true;
                                 var warnings = task.Result.ToArray();
                                 if (warnings.Any())
                                 {
@@ -438,7 +432,8 @@ namespace TwitchLeecher.Services.Services
                                                                "' from download task collection!");
                             }
 
-                            if (success && _preferencesService.CurrentPreferences.DownloadRemoveCompleted)
+                            // one with warnings stays, so they can be read
+                            if (download.DownloadState == DownloadState.Done && _preferencesService.CurrentPreferences.DownloadRemoveCompleted)
                             {
                                 _eventAggregator.GetEvent<RemoveDownloadEvent>().Publish(downloadId);
                             }
@@ -447,8 +442,9 @@ namespace TwitchLeecher.Services.Services
                         if (_downloadTasks.TryAdd(downloadId,
                                 new DownloadTask(downloadVideoTask, continueTask, cancellationTokenSource)))
                         {
-                            downloadVideoTask.Start();
+                            // the state first: a download that fails at once must not be set back to "Downloading"
                             setDownloadState(DownloadState.Downloading);
+                            downloadVideoTask.Start();
                         }
                     }
                 }
@@ -549,28 +545,6 @@ namespace TwitchLeecher.Services.Services
             }
 
             return stage;
-        }
-
-        /// <summary>Moves the joined but unconverted .ts next to the wanted output, so a failed conversion loses nothing.</summary>
-        private static bool KeepConcatFile(string concatFile, string outputFile, Action<string> log)
-        {
-            try
-            {
-                string target = Path.ChangeExtension(outputFile, ".ts");
-
-                if (!File.Exists(concatFile) || File.Exists(target))
-                {
-                    return false;
-                }
-
-                File.Move(concatFile, target);
-                log(Environment.NewLine + Environment.NewLine + "Kept the unconverted video as '" + target + "'");
-                return true;
-            }
-            catch
-            {
-                return false;
-            }
         }
 
         private void CheckTempDirectory(Action<string> log, string tempDir, bool resuming)
@@ -1093,17 +1067,22 @@ namespace TwitchLeecher.Services.Services
         {
             lock (_changeDownloadLockObject)
             {
+                TwitchVideoDownload download = _downloads.FirstOrDefault(d => d.Id == id);
+
                 if (_downloadTasks.TryGetValue(id, out DownloadTask downloadTask))
                 {
                     // Shown on the card while in-flight requests stop and the temp folder is cleaned up
-                    TwitchVideoDownload download = _downloads.FirstOrDefault(d => d.Id == id);
-
                     if (download != null)
                     {
                         download.CancelRequested = true;
                     }
 
                     downloadTask.CancellationTokenSource.Cancel();
+                }
+                else if (download?.DownloadState == DownloadState.Queued)
+                {
+                    // not started yet, so there is no task to stop
+                    download.SetDownloadState(DownloadState.Canceled);
                 }
             }
         }
