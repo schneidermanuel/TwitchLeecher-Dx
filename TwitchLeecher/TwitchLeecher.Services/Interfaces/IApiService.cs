@@ -23,6 +23,7 @@ namespace TwitchLeecher.Services.Interfaces
         List<TwitchChatMessage> GetChatMessages(string vodId, TimeSpan from, TimeSpan to, Action<TimeSpan> onPage);
         Dictionary<TwitchVideoQuality, string> GetClipQualities(string slug);
 
+        // Throws HttpRequestException when Twitch could not be asked (offline, Twitch down).
         bool ChannelExists(string channel);
 
         string GetChannelIdByName(string channel);
