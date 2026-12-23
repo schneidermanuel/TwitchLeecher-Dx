@@ -59,56 +59,8 @@
             <DependentUpon>UpdateInfoView.axaml</DependentUpon>
             <SubType>Code</SubType>
         </Compile>
-        <Compile Update="Views\AuthView.axaml.cs">
-            <DependentUpon>AuthView.axaml</DependentUpon>
-            <SubType>Code</SubType>
-        </Compile>
-        <Compile Update="Views\DownloadsView.axaml.cs">
-            <DependentUpon>DownloadsView.axaml</DependentUpon>
-            <SubType>Code</SubType>
-        </Compile>
-        <Compile Update="Views\DownloadView.axaml.cs">
-            <DependentUpon>DownloadView.axaml</DependentUpon>
-            <SubType>Code</SubType>
-        </Compile>
-        <Compile Update="Views\InfoView.axaml.cs">
-            <DependentUpon>InfoView.axaml</DependentUpon>
-            <SubType>Code</SubType>
-        </Compile>
-        <Compile Update="Views\LoadingView.axaml.cs">
-            <DependentUpon>LoadingView.axaml</DependentUpon>
-            <SubType>Code</SubType>
-        </Compile>
-        <Compile Update="Views\LogView.axaml.cs">
-            <DependentUpon>LogView.axaml</DependentUpon>
-            <SubType>Code</SubType>
-        </Compile>
-        <Compile Update="Views\MainWindow.axaml.cs">
-            <DependentUpon>MainWindow.axaml</DependentUpon>
-            <SubType>Code</SubType>
-        </Compile>
         <Compile Update="Views\MessageBoxWindow.axaml.cs">
             <DependentUpon>MessageBoxWindow.axaml</DependentUpon>
-            <SubType>Code</SubType>
-        </Compile>
-        <Compile Update="Views\PreferencesView.axaml.cs">
-            <DependentUpon>PreferencesView.axaml</DependentUpon>
-            <SubType>Code</SubType>
-        </Compile>
-        <Compile Update="Views\SearchResultView.axaml.cs">
-            <DependentUpon>SearchResultView.axaml</DependentUpon>
-            <SubType>Code</SubType>
-        </Compile>
-        <Compile Update="Views\SearchView.axaml.cs">
-            <DependentUpon>SearchView.axaml</DependentUpon>
-            <SubType>Code</SubType>
-        </Compile>
-        <Compile Update="Views\SubOnlyView.axaml.cs">
-            <DependentUpon>SubOnlyView.axaml</DependentUpon>
-            <SubType>Code</SubType>
-        </Compile>
-        <Compile Update="Views\UpdateInfoView.axaml.cs">
-            <DependentUpon>UpdateInfoView.axaml</DependentUpon>
             <SubType>Code</SubType>
         </Compile>
     </ItemGroup>
