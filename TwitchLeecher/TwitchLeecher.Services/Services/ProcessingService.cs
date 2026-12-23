@@ -269,7 +269,18 @@ namespace TwitchLeecher.Services.Services
                 return null;
             }
 
-            File.Move(tempFile, file, true);
+            try
+            {
+                File.Move(tempFile, file, true);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                // e.g. the video is open in a player
+                FileSystem.DeleteFile(tempFile);
+                log(Environment.NewLine + "Could not replace the original video: " + ex.Message);
+                return "The compressed video could not replace the original, the original video was kept";
+            }
+
             log(Environment.NewLine + "Compressed " + FormatSize(before) + " -> " + FormatSize(after) + ".");
             setProgress(100);
             return null;
