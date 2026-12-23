@@ -16,9 +16,9 @@
     </Compile>
   </ItemGroup>
   <PropertyGroup>
-    <FfmpegVersion>9.0.2</FfmpegVersion>
+    <FfmpegVersion>9.1</FfmpegVersion>
     <!-- SHA-256 of ffmpeg-$(FfmpegVersion)-essentials_build.zip, as published by gyan.dev -->
-    <FfmpegZipSha256>60f467265b1e312373dbcd92200c2618a74850f98d3d078e94296bb3fa2047ba</FfmpegZipSha256>
+    <FfmpegZipSha256>b9bbbb3acece000cbeec994f856649354e52c773807841e78908374b24d658fd</FfmpegZipSha256>
     <FfmpegExe>$(MSBuildThisFileDirectory)..\Libraries\ffmpeg.exe</FfmpegExe>
   </PropertyGroup>
   <!-- ffmpeg.exe is over GitHub's 100 MB file limit, so it is downloaded on the first Windows build instead of committed. -->
