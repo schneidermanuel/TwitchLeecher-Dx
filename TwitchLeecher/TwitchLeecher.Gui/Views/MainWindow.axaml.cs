@@ -4,6 +4,7 @@ using Avalonia.Threading;
 using TwitchLeecher.Core.Constants;
 using TwitchLeecher.Core.Models;
 using TwitchLeecher.Gui.Interfaces;
+using TwitchLeecher.Gui.Types;
 using TwitchLeecher.Gui.ViewModels;
 using TwitchLeecher.Services.Interfaces;
 using TwitchLeecher.Shared.Communication;
@@ -17,6 +18,7 @@ namespace TwitchLeecher.Gui.Views
         private readonly IDialogService _dialogService;
         private readonly IRuntimeDataService _runtimeDataService;
         private readonly IPreferencesService _preferencesService;
+        private readonly IDownloadService _downloadService;
         private readonly NamedPipeManager _namedPipeManager;
         private readonly MainWindowVM _viewModel;
 
@@ -24,6 +26,8 @@ namespace TwitchLeecher.Gui.Views
         private bool _shown;
 
         private bool _trayPromptOpen;
+        private bool _exitPromptOpen;
+        private bool _exitConfirmed;
 
         #endregion Fields
 
@@ -33,12 +37,14 @@ namespace TwitchLeecher.Gui.Views
             MainWindowVM viewModel,
             IDialogService dialogService,
             IRuntimeDataService runtimeDataService,
-            IPreferencesService preferencesService)
+            IPreferencesService preferencesService,
+            IDownloadService downloadService)
         {
             _viewModel = viewModel;
             _dialogService = dialogService;
             _runtimeDataService = runtimeDataService;
             _preferencesService = preferencesService;
+            _downloadService = downloadService;
 
             _namedPipeManager = new NamedPipeManager(Constants.PipeName);
             _namedPipeManager.OnMessage += OnPipeMessage;
@@ -100,6 +106,22 @@ namespace TwitchLeecher.Gui.Views
                 }
             };
 
+            Closing += async (s, e) =>
+            {
+                // never hold up a Windows or Linux shutdown; App.OnExit still stops the downloads
+                if (_exitConfirmed || e.CloseReason == WindowCloseReason.OSShutdown || !DownloadsRunning)
+                {
+                    return;
+                }
+
+                e.Cancel = true;
+
+                if (await ConfirmExit())
+                {
+                    Close();
+                }
+            };
+
             Closed += (s, e) =>
             {
                 SaveWindowState();
@@ -136,6 +158,43 @@ namespace TwitchLeecher.Gui.Views
             _started = true;
             DataContext = _viewModel;
             _viewModel?.Loaded();
+        }
+
+        private bool DownloadsRunning => _downloadService.Downloads.ToList().Any(d => d.IsDownloading || d.IsQueued);
+
+        // Asks before downloads are stopped by closing the app. Also used by Exit in the tray menu.
+        public async Task<bool> ConfirmExit()
+        {
+            if (!DownloadsRunning)
+            {
+                return true;
+            }
+
+            if (_exitPromptOpen)
+            {
+                return false;
+            }
+
+            _exitPromptOpen = true;
+
+            try
+            {
+                _exitConfirmed = await _dialogService.ShowMessageBox(
+                    "Downloads are still running. Close Twitch Leecher anyway?" + Environment.NewLine + Environment.NewLine +
+                    "They will be in the list as paused downloads next time.",
+                    "Close", MessageBoxButton.YesNo, MessageBoxImage.Warning) == MessageBoxResult.Yes;
+
+                return _exitConfirmed;
+            }
+            catch (Exception ex)
+            {
+                _dialogService.ShowAndLogException(ex);
+                return false;
+            }
+            finally
+            {
+                _exitPromptOpen = false;
+            }
         }
 
         private void OnPipeMessage(string message)

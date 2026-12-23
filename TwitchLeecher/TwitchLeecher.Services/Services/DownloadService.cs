@@ -1282,6 +1282,38 @@ namespace TwitchLeecher.Services.Services
             }
         }
 
+        public void StopForExit()
+        {
+            Pause();
+
+            List<Task> tasks = new List<Task>();
+
+            lock (_changeDownloadLockObject)
+            {
+                foreach (KeyValuePair<string, DownloadTask> entry in _downloadTasks)
+                {
+                    TwitchVideoDownload download = _downloads.FirstOrDefault(d => d.Id == entry.Key);
+
+                    // parked as paused, so it keeps its chunks and its place in the saved queue
+                    if (download != null && !download.CancelRequested)
+                    {
+                        download.PauseRequested = true;
+                    }
+
+                    entry.Value.CancellationTokenSource.Cancel();
+                    tasks.Add(entry.Value.ContinueTask);
+                }
+            }
+
+            // a request that ignores the cancel must not keep the closed app alive
+            Task.WaitAll(tasks.ToArray(), TimeSpan.FromSeconds(10));
+
+            if (_persistQueue)
+            {
+                WriteQueue();
+            }
+        }
+
         public void Restore()
         {
             if (_persistQueue)

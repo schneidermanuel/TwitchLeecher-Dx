@@ -47,6 +47,9 @@ namespace TwitchLeecher.Services.Interfaces
 
         void Shutdown();
 
+        /// <summary>For closing the app: stops every running download and its ffmpeg, and saves the queue. They come back as paused items.</summary>
+        void StopForExit();
+
         bool IsFileNameUsed(string fullPath);
 
         #endregion Methods

@@ -44,6 +44,9 @@ public partial class App : Application
     private void OnExit(object? sender,
         ControlledApplicationLifetimeExitEventArgs controlledApplicationLifetimeExitEventArgs)
     {
+        // before the mutex goes, so a new start can't read the queue too early
+        _services?.GetRequiredService<TwitchLeecher.Services.Interfaces.IDownloadService>().StopForExit();
+
         if (_singletonMutex != null)
         {
             _singletonMutex.Dispose();
@@ -138,12 +141,16 @@ public partial class App : Application
         }
     }
 
-    private void TrayExit_OnClick(object sender, EventArgs e)
+    private async void TrayExit_OnClick(object sender, EventArgs e)
     {
         // started with --minimized and never opened: no window to close
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime { Windows.Count: 0 } hidden)
         {
-            hidden.Shutdown();
+            if (await _services.GetRequiredService<MainWindow>().ConfirmExit())
+            {
+                hidden.Shutdown();
+            }
+
             return;
         }
 
