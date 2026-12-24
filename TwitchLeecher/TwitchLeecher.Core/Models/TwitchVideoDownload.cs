@@ -86,6 +86,7 @@ namespace TwitchLeecher.Core.Models
                 FirePropertyChanged(nameof(IsPaused));
                 FirePropertyChanged(nameof(IsFailed));
                 FirePropertyChanged(nameof(HasWarnings));
+                FirePropertyChanged(nameof(ShowsLog));
                 FirePropertyChanged(nameof(StatusChip));
                 FirePropertyChanged(nameof(MetaLine));
                 FirePropertyChanged(nameof(DetailLine));
@@ -166,6 +167,9 @@ namespace TwitchLeecher.Core.Models
         public bool IsPaused => DownloadState == DownloadState.Paused;
 
         public bool IsFailed => CanRetry;
+
+        /// <summary>The card says "see log" or why it failed, so it offers the log.</summary>
+        public bool ShowsLog => IsFailed || HasWarnings;
 
         public bool IsFinished => IsDone || IsFailed;
 

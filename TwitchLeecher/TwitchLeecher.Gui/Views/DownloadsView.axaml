@@ -249,7 +249,7 @@
                                                         <TextBlock Text="Retry" />
                                                     </StackPanel>
                                                 </Button>
-                                                <Button Classes="dl" Content="View log" IsVisible="{Binding IsFailed}"
+                                                <Button Classes="dl" Content="View log" IsVisible="{Binding ShowsLog}"
                                                         Command="{Binding $parent[ItemsControl].((viewModels:DownloadsViewModel)DataContext).ShowLogCommand}"
                                                         CommandParameter="{Binding Id}" />
                                             </StackPanel>
