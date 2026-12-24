@@ -8,6 +8,8 @@ namespace TwitchLeecher.Gui.Views
     {
         public UpdateInfoView()
         {
+            InitializeComponent();
+
             AssemblyUtil au = AssemblyUtil.Get;
 
             Title = au.GetProductName() + " " + au.GetAssemblyVersion().Trim();
