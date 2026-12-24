@@ -731,24 +731,26 @@ namespace TwitchLeecher.Services.Services
                         {
                             try
                             {
-                                // the token aborts requests that are in flight, so cancel and pause don't wait for them
-                                byte[] bytes = _httpClient.GetByteArrayAsync(part.RemoteFile, cancellationToken)
-                                    .GetAwaiter().GetResult();
-
                                 // Write then rename, so a chunk file on disk is always complete (resume trusts it).
                                 string partFile = part.LocalFile + ".part";
-                                File.WriteAllBytes(partFile, bytes);
+                                // the token aborts requests that are in flight, so cancel and pause don't wait for them
+                                long length = DownloadToFile(part.RemoteFile, partFile, cancellationToken);
+
                                 File.Move(partFile, part.LocalFile, true);
 
                                 long completed = Interlocked.Increment(ref completedPartDownloads);
 
-                                download.AddDownloadedBytes(bytes.Length, (double)completed / partsCount);
+                                download.AddDownloadedBytes(length, (double)completed / partsCount);
                                 setProgress((double)completed / partsCount * 100);
 
                                 success = true;
                             }
-                            catch (Exception ex) when (!cancellationToken.IsCancellationRequested &&
-                                                       ex is HttpRequestException or TaskCanceledException or IOException)
+                            catch (Exception) when (cancellationToken.IsCancellationRequested)
+                            {
+                                // whatever a cut-off transfer throws, the loop only sees this as a cancel, not as an error
+                                throw new OperationCanceledException(cancellationToken);
+                            }
+                            catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException or IOException)
                             {
                                 // 403/404/410: Twitch answers so for chunks it no longer has; other statuses (429, 5xx) are worth a retry
                                 if (ex is HttpRequestException { StatusCode: HttpStatusCode.Forbidden or HttpStatusCode.NotFound or HttpStatusCode.Gone })
@@ -800,6 +802,21 @@ namespace TwitchLeecher.Services.Services
 
             log(Environment.NewLine + Environment.NewLine + "Download of all video chunks complete!");
             return warnings;
+        }
+
+        // Straight to disk: holding whole chunks in memory adds up with several connections.
+        private static long DownloadToFile(string url, string file, CancellationToken cancellationToken)
+        {
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            timeout.CancelAfter(_httpClient.Timeout);
+
+            using HttpResponseMessage response = _httpClient
+                .GetAsync(url, HttpCompletionOption.ResponseHeadersRead, timeout.Token).GetAwaiter().GetResult();
+            response.EnsureSuccessStatusCode();
+
+            using var output = new FileStream(file, FileMode.Create, FileAccess.Write, FileShare.None);
+            response.Content.CopyToAsync(output, timeout.Token).GetAwaiter().GetResult();
+            return output.Length;
         }
 
         private void DownloadInitSegment(TwitchPlaylistPart initSegment, Action<string> log)
