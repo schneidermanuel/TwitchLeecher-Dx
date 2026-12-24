@@ -196,6 +196,9 @@ namespace TwitchLeecher.Services.Services
                         // Names the step that is running, so a failure can say what went wrong.
                         string stage = "Couldn't start the download";
 
+                        // a resumed download that hasn't reached its chunks yet
+                        bool chunksUntouched = false;
+
                         download.PauseRequested = false;
                         download.ResetTransfer();
 
@@ -220,6 +223,7 @@ namespace TwitchLeecher.Services.Services
                                 return new List<string>();
                             }
 
+                            chunksUntouched = resuming;
                             stage = "Couldn't get VOD access";
                             log(Environment.NewLine + Environment.NewLine + "Retrieving VOD access information...");
                             TwitchVideoAuthInfo vodAuthInfo = _apiService.GetVodAuthInfo(vodId);
@@ -349,7 +353,9 @@ namespace TwitchLeecher.Services.Services
 
                             bool pausing = task.IsCanceled && download.PauseRequested;
                             // the finished chunks are worth keeping: Resume carries on from them once the network is back
-                            bool interrupted = task.IsFaulted && stage == "Network error" && !download.CancelRequested;
+                            bool interrupted = task.IsFaulted && !download.CancelRequested &&
+                                               (stage == "Network error" || (chunksUntouched &&
+                                                   stage is "Couldn't get VOD access" or "Couldn't load the playlist"));
                             download.PauseRequested = false;
                             download.CancelRequested = false;
 
