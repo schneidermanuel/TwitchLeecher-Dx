@@ -67,11 +67,11 @@
             <Setter Property="Margin" Value="8,2" />
         </Style>
         <Style Selector="Border.chip.downloading > Panel > Border, Border.chip.paused > Panel > Border">
-            <Setter Property="Background" Value="{DynamicResource AccentBrush}" />
+            <Setter Property="Background" Value="{DynamicResource StatusActiveBrush}" />
             <Setter Property="Opacity" Value="0.22" />
         </Style>
         <Style Selector="Border.chip.downloading TextBlock, Border.chip.paused TextBlock">
-            <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource StatusActiveBrush}" />
         </Style>
         <Style Selector="Border.chip.done > Panel > Border">
             <Setter Property="Background" Value="{DynamicResource SuccessBrush}" />
@@ -118,7 +118,7 @@
                                Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center"
                                TextTrimming="CharacterEllipsis" />
                     <Button Grid.Column="2" Classes="dl bar" Command="{Binding PauseAllCommand}"
-                            IsEnabled="{Binding HasDownloads}">
+                            IsEnabled="{Binding CanPauseOrResume}">
                         <StackPanel Orientation="Horizontal">
                             <avalonia:Icon Value="fa-solid fa-pause" IsVisible="{Binding CanPauseAll}" />
                             <avalonia:Icon Value="fa-solid fa-play" IsVisible="{Binding !CanPauseAll}" />
