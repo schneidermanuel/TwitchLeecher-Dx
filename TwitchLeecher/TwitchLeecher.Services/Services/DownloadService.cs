@@ -1026,33 +1026,37 @@ namespace TwitchLeecher.Services.Services
         private static Dictionary<string, string> DownloadEmotes(List<TwitchChatMessage> messages, Action<string> log,
             CancellationToken cancellationToken)
         {
-            Dictionary<string, string> sources = new Dictionary<string, string>();
-            HashSet<string> ids = new HashSet<string>(messages.SelectMany(m => m.Fragments)
-                .Where(f => f.EmoteId != null).Select(f => f.EmoteId));
+            List<string> ids = messages.SelectMany(m => m.Fragments)
+                .Where(f => f.EmoteId != null).Select(f => f.EmoteId).Distinct().ToList();
+            ConcurrentDictionary<string, string> sources = new ConcurrentDictionary<string, string>();
 
             log(Environment.NewLine + "Embedding " + ids.Count + " emotes...");
 
-            using (HttpRequestClient webClient = new HttpRequestClient())
+            Parallel.ForEach(ids, new ParallelOptions { MaxDegreeOfParallelism = 8, CancellationToken = cancellationToken }, id =>
             {
-                foreach (string id in ids)
+                try
                 {
-                    cancellationToken.ThrowIfCancellationRequested();
-
-                    try
+                    using (HttpRequestClient webClient = new HttpRequestClient())
                     {
                         string base64 = Convert.ToBase64String(webClient.DownloadData(ChatHtmlWriter.EmoteUrl(id), cancellationToken));
                         // animated emotes come back as GIF, so keep the server's type
                         string type = webClient.GetResponseHeader("Content-Type") ?? "image/png";
                         sources[id] = "data:" + type + ";base64," + base64;
                     }
-                    catch (HttpRequestException ex)
-                    {
-                        log(Environment.NewLine + "Emote " + id + " could not be downloaded: " + ex.Message);
-                    }
                 }
-            }
+                catch (Exception) when (cancellationToken.IsCancellationRequested)
+                {
+                    // a cancel in the middle of a reply isn't always an OperationCanceledException; reported once, below
+                }
+                catch (Exception ex) when (ex is HttpRequestException or IOException)
+                {
+                    log(Environment.NewLine + "Emote " + id + " could not be downloaded: " + ex.Message);
+                }
+            });
 
-            return sources;
+            cancellationToken.ThrowIfCancellationRequested();
+
+            return new Dictionary<string, string>(sources);
         }
 
         private void CleanUp(string directory, Action<string> log)
