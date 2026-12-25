@@ -220,6 +220,10 @@ namespace TwitchLeecher.Services.Services
             return true;
         }
 
+        // ffmpeg 7.1 moves a seek back by 0.125 s when the video has B-frames. That close to the first chunk's start it then
+        // misses the first keyframe, and the picture comes in 2 s late. Starting up to 0.13 s early can't be noticed.
+        internal static bool NeedsSeek(CropInfo cropInfo) => cropInfo.CropStart && cropInfo.Start >= 0.13;
+
         private void RunFfmpeg(Action<string> log, Action<string> setStatus, Action<double> setProgress,
             Action<bool> setIsIndeterminate, string sourceFile, string outputFile, CropInfo cropInfo,
             Action<Stream> feedStdin, CancellationToken cancellationToken = default)
@@ -254,7 +258,7 @@ namespace TwitchLeecher.Services.Services
             psi.ArgumentList.Add("-nostdin");
             psi.ArgumentList.Add("-y");
 
-            if (cropInfo.CropStart)
+            if (NeedsSeek(cropInfo))
             {
                 psi.ArgumentList.Add("-ss");
                 psi.ArgumentList.Add(cropInfo.Start.ToString(CultureInfo.InvariantCulture));
