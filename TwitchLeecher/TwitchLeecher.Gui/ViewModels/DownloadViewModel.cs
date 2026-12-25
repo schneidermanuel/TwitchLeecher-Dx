@@ -85,6 +85,13 @@ namespace TwitchLeecher.Gui.ViewModels
 
                 if (_downloadParams.CanCrop)
                 {
+                    // a link with a start time (?t=1h2m3s): the range starts there, "Whole video" undoes it
+                    if (_downloadParams.Video.StartTime is TimeSpan linkStart && linkStart > TimeSpan.Zero &&
+                        linkStart < _downloadParams.Video.Length)
+                    {
+                        _downloadParams.CropStart = true;
+                    }
+
                     // reserve the preview boxes from the first frame, so the dialog doesn't grow when they arrive
                     _previewsLoading = true;
                     _ = LoadPreviewsAsync(_downloadParams);
