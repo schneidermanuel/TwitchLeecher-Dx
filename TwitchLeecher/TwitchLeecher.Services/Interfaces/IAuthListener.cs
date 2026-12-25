@@ -1,9 +1,8 @@
-﻿using System.Threading.Tasks;
-
-namespace TwitchLeecher.Services.Interfaces
+﻿namespace TwitchLeecher.Services.Interfaces
 {
     public interface IAuthListener
     {
-        Task StartListenForToken();
+        // Listens on localhost for a token, in place of any earlier listener
+        void StartListenForToken();
     }
 }

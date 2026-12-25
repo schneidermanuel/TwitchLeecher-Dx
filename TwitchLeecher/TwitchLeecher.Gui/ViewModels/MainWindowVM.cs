@@ -282,9 +282,16 @@ namespace TwitchLeecher.Gui.ViewModels
 
         private void ShowSubOnly()
         {
-            lock (_commandLockObject)
+            try
             {
-                _navigationService.ShowAuthSubOnly();
+                lock (_commandLockObject)
+                {
+                    _navigationService.ShowAuthSubOnly();
+                }
+            }
+            catch (Exception ex)
+            {
+                _dialogService.ShowAndLogException(ex);
             }
         }
 

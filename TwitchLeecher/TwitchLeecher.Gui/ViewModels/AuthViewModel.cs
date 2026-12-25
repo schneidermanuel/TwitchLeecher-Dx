@@ -62,7 +62,7 @@ namespace TwitchLeecher.Gui.ViewModels
             {
                 lock (_commandLockObject)
                 {
-                    _ = _authListener.StartListenForToken();
+                    _authListener.StartListenForToken();
                     var psi = new ProcessStartInfo($"https://id.twitch.tv/oauth2/authorize?client_id={Constants.ClientId}&redirect_uri={Constants.RedirectUrl}&response_type=token&scope=user:read:subscriptions user_subscriptions&force_verify=true")
                     {
                         UseShellExecute = true,

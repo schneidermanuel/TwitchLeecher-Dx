@@ -21,8 +21,8 @@ namespace TwitchLeecher.Gui.ViewModels
 
         public override void OnBeforeShown()
         {
-            _eventAggregator.GetEvent<SubOnlyAuthChangedEvent>().Subscribe(Changed);
             _authListener.StartListenForToken();
+            _eventAggregator.GetEvent<SubOnlyAuthChangedEvent>().Subscribe(Changed);
             base.OnBeforeShown();
         }
 
