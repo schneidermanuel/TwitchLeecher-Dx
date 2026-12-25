@@ -12,6 +12,7 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\TwitchLeecher.Core\TwitchLeecher.Core.csproj" />
+    <ProjectReference Include="..\TwitchLeecher.Gui\TwitchLeecher.Gui.csproj" />
     <ProjectReference Include="..\TwitchLeecher.Services\TwitchLeecher.Services.csproj" />
     <ProjectReference Include="..\TwitchLeecher.Shared\TwitchLeecher.Shared.csproj" />
   </ItemGroup>

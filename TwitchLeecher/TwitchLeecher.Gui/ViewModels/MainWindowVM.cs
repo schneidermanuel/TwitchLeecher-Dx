@@ -1,5 +1,9 @@
-﻿using System.Windows.Input;
+﻿using System;
+using System.Threading.Tasks;
+using System.Windows.Input;
+using Avalonia.Media.Imaging;
 using Avalonia.Threading;
+using TwitchLeecher.Core;
 using TwitchLeecher.Core.Enums;
 using TwitchLeecher.Core.Events;
 using TwitchLeecher.Core.Models;
@@ -42,6 +46,9 @@ namespace TwitchLeecher.Gui.ViewModels
         private readonly ISearchService _searchService;
         private readonly IPreferencesService _preferencesService;
         private readonly IUpdateService _updateService;
+        private readonly IApiService _apiService;
+        private readonly IAutoDownloadService _autoDownloadService;
+        private readonly IScheduleService _scheduleService;
 
         private ICommand _showSearchCommand;
         private ICommand _showDownloadsCommand;
@@ -70,7 +77,10 @@ namespace TwitchLeecher.Gui.ViewModels
             IRuntimeDataService runtimeDataService,
             ISearchService searchService,
             IPreferencesService preferencesService,
-            IUpdateService updateService)
+            IUpdateService updateService,
+            IApiService apiService,
+            IAutoDownloadService autoDownloadService,
+            IScheduleService scheduleService)
         {
             AssemblyUtil au = AssemblyUtil.Get;
 
@@ -86,6 +96,9 @@ namespace TwitchLeecher.Gui.ViewModels
             _searchService = searchService;
             _preferencesService = preferencesService;
             _updateService = updateService;
+            _apiService = apiService;
+            _autoDownloadService = autoDownloadService;
+            _scheduleService = scheduleService;
 
             _commandLockObject = new object();
 
@@ -110,10 +123,17 @@ namespace TwitchLeecher.Gui.ViewModels
             private set { SetProperty(ref _videosCount, value, nameof(VideosCount)); }
         }
 
+        // the count pill on the Downloads tab is hidden while the queue is empty
+        public bool ShowDownloadsCount => _downloadsCount > 0;
+
         public int DownloadsCount
         {
             get { return _downloadsCount; }
-            private set { SetProperty(ref _downloadsCount, value, nameof(DownloadsCount)); }
+            private set
+            {
+                SetProperty(ref _downloadsCount, value, nameof(DownloadsCount));
+                FirePropertyChanged(nameof(ShowDownloadsCount));
+            }
         }
 
         public string Title { get; }
@@ -133,6 +153,52 @@ namespace TwitchLeecher.Gui.ViewModels
             {
                 SetProperty(ref _isAuthenticated, value, nameof(IsAuthenticated));
                 FirePropertyChanged(nameof(UserName));
+
+                if (value)
+                {
+                    LoadUserAvatar();
+                }
+            }
+        }
+
+        private Bitmap _userAvatar;
+
+        // the signed-in user's Twitch profile picture, shown next to "Signed in as" in Settings
+        public Bitmap UserAvatar
+        {
+            get => _userAvatar;
+            private set => SetProperty(ref _userAvatar, value, nameof(UserAvatar));
+        }
+
+        private async void LoadUserAvatar()
+        {
+            string login = UserName;
+
+            if (string.IsNullOrWhiteSpace(login))
+            {
+                // the sign-in name arrives with the token check, which can finish just after sign-in
+                await Task.Delay(2500);
+                login = UserName;
+            }
+
+            if (string.IsNullOrWhiteSpace(login) || _userAvatar != null)
+            {
+                return;
+            }
+
+            try
+            {
+                var info = await Task.Run(() => _apiService.GetChannelInfo(login));
+
+                if (info != null && Uri.TryCreate(info.Value.ProfileImageUrl, UriKind.Absolute, out Uri url))
+                {
+                    UserAvatar = await ImageHelper.LoadFromWeb(url);
+                }
+            }
+            catch (Exception ex)
+            {
+                // cosmetic: the row works without the picture
+                Console.WriteLine("Could not load the profile picture: " + ex.Message);
             }
         }
 
@@ -441,6 +507,12 @@ namespace TwitchLeecher.Gui.ViewModels
 
         private void ShowSearchOnStart()
         {
+            _downloadService.Restore();
+
+            // signed in now, so the Twitch API works; the loop itself waits for the setting to be on
+            _autoDownloadService.Start();
+            _scheduleService.Start();
+
             _navigationService.ShowSearch();
             SearchOnStartup();
         }

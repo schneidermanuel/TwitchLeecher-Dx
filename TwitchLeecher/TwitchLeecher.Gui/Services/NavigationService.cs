@@ -48,18 +48,19 @@ namespace TwitchLeecher.Gui.Services
 
         public void ShowSearch()
         {
+            // already there (a search started from the form keeps the sidebar): don't build a second form
+            if (_currentView is SearchViewModel)
+            {
+                return;
+            }
+
             Navigate(_services.GetRequiredService<SearchViewModel>());
         }
 
+        // results are shown in the right-hand pane of the Search page
         public void ShowSearchResults()
         {
-            if (!_persistentViews.TryGetValue(typeof(SearchResultViewModel), out ViewModelBase vm))
-            {
-                vm = _services.GetRequiredService<SearchResultViewModel>();
-                _persistentViews.Add(typeof(SearchResultViewModel), vm);
-            }
-
-            Navigate(vm);
+            ShowSearch();
         }
 
         public void ShowDownload(DownloadParameters downloadParams)
@@ -83,13 +84,25 @@ namespace TwitchLeecher.Gui.Services
 
         public void ShowPreferences()
         {
+            Navigate(GetPreferences());
+        }
+
+        public void ShowWatchedSearches()
+        {
+            PreferencesViewModel vm = GetPreferences();
+            vm.ScrollToWatchedSearches = true;
+            Navigate(vm);
+        }
+
+        private PreferencesViewModel GetPreferences()
+        {
             if (!_persistentViews.TryGetValue(typeof(PreferencesViewModel), out ViewModelBase vm))
             {
                 vm = _services.GetRequiredService<PreferencesViewModel>();
                 _persistentViews.Add(typeof(PreferencesViewModel), vm);
             }
             
-            Navigate(vm);
+            return (PreferencesViewModel)vm;
         }
 
         public void ShowInfo()

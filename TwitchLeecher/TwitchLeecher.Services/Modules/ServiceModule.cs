@@ -22,6 +22,7 @@ namespace TwitchLeecher.Services.Modules
             services.AddSingleton<IUpdateService, UpdateService>();
             services.AddSingleton<IAuthListener, AuthListener>();
             services.AddSingleton<IThemeService, ThemeService>();
+            services.AddSingleton<IQuickDownloadService, QuickDownloadService>();
         }
 
         #endregion Methods

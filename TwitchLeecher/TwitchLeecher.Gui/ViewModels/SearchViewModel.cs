@@ -1,4 +1,6 @@
-﻿using System.Windows.Input;
+﻿using System.ComponentModel;
+using System.Net.Http;
+using System.Windows.Input;
 using CommunityToolkit.Mvvm.Input;
 using TwitchLeecher.Core.Enums;
 using TwitchLeecher.Core.Models;
@@ -22,7 +24,8 @@ namespace TwitchLeecher.Gui.ViewModels
         private const int SHOW_LAST_VODS = 0;
         private const int SHOW_TODAY = 1;
         private const int SHOW_LAST_7_DAYS = 2;
-        private const int SHOW_CUSTOM = 3;
+        private const int SHOW_LAST_30_DAYS = 3;
+        private const int SHOW_CUSTOM = 4;
 
         private SearchParameters _searchParams;
         private bool _isLinksMode;
@@ -38,9 +41,12 @@ namespace TwitchLeecher.Gui.ViewModels
         private readonly IPreferencesService _preferencesService;
         private readonly IEventAggregator _eventAggregator;
         private readonly INotificationService _notificationService;
+        private readonly IRuntimeDataService _runtimeDataService;
+        private List<RecentSearchItem> _recentSearches;
 
         private readonly object _commandLockObject;
         private bool _isDropdownOpen;
+        private bool _checkingChannel;
 
         #endregion Fields
 
@@ -54,7 +60,8 @@ namespace TwitchLeecher.Gui.ViewModels
             IPreferencesService preferencesService,
             IRuntimeDataService runtimeDataService,
             IEventAggregator eventAggregator,
-            INotificationService notificationService
+            INotificationService notificationService,
+            SearchResultViewModel results
         )
         {
             _apiService = apiService;
@@ -65,15 +72,15 @@ namespace TwitchLeecher.Gui.ViewModels
             _eventAggregator = eventAggregator;
             _eventAggregator.GetEvent<LogEvent>().Subscribe(LogEvent);
             _notificationService = notificationService;
+            _runtimeDataService = runtimeDataService;
+            Results = results;
 
             _commandLockObject = new object();
 
             AssemblyUtil au = AssemblyUtil.Get;
             ProductTitle = au.GetProductName() + " " + au.GetAssemblyVersion().Trim();
 
-            RecentSearches = runtimeDataService.RuntimeData.RecentSearches
-                .Select(s => new RecentSearchItem(Describe(s), s))
-                .ToList();
+            LoadRecentSearches();
 
             _searchParams = _searchService.LastSearchParams.Clone();
             LoadForm();
@@ -96,9 +103,23 @@ namespace TwitchLeecher.Gui.ViewModels
 
         public string ProductTitle { get; }
 
-        public List<RecentSearchItem> RecentSearches { get; }
+        public List<RecentSearchItem> RecentSearches => _recentSearches;
 
-        public bool HasRecentSearches => RecentSearches.Count > 0;
+        public bool HasRecentSearches => _recentSearches.Count > 0;
+
+        // The results are shown in the right-hand pane next to the sidebar, so a search never leaves this page.
+        public SearchResultViewModel Results { get; }
+
+        public bool IsSearching => _checkingChannel || _searchService.IsSearching;
+
+        public bool ShowResults => !IsSearching && _searchService.HasSearched && (_searchService.Videos?.Count ?? 0) > 0;
+
+        public bool ShowNoResults => !IsSearching && _searchService.HasSearched && (_searchService.Videos?.Count ?? 0) == 0;
+
+        public bool ShowEmptyState => !IsSearching && !_searchService.HasSearched;
+
+        // placeholder cards while a search is loading
+        public int[] SkeletonCards { get; } = new int[8];
 
         public RangeObservableCollection<string> FavChannels
         {
@@ -106,11 +127,6 @@ namespace TwitchLeecher.Gui.ViewModels
         }
 
         public bool HasFavChannels => FavChannels.Count > 0;
-
-        // The VM is created on each visit to Search, so the count is read once (no change tracking needed)
-        public bool HasResults => _searchService.Videos?.Count > 0;
-
-        public string BackToResultsText => "\u2190 Back to results (" + (_searchService.Videos?.Count ?? 0) + ")";
 
         public bool IsLinksMode
         {
@@ -154,19 +170,43 @@ namespace TwitchLeecher.Gui.ViewModels
                         SearchParams.LoadTo = today;
                         break;
 
+                    case SHOW_LAST_30_DAYS:
+                        SearchParams.LoadLimitType = LoadLimitType.Timespan;
+                        SearchParams.LoadFrom = today.AddDays(-30);
+                        SearchParams.LoadTo = today;
+                        break;
+
                     default:
                         SearchParams.LoadLimitType = LoadLimitType.Timespan;
                         break;
                 }
 
-                FirePropertyChanged(nameof(IsLastVods));
-                FirePropertyChanged(nameof(IsCustomRange));
+                FireShowChanged();
             }
         }
 
         public bool IsLastVods => _showIndex == SHOW_LAST_VODS;
 
         public bool IsCustomRange => _showIndex == SHOW_CUSTOM;
+
+        // One bool per pill in the sidebar (radio buttons set theirs to true to choose it)
+        public bool ShowLastVodsPill { get => _showIndex == SHOW_LAST_VODS; set { if (value) ShowIndex = SHOW_LAST_VODS; } }
+        public bool ShowTodayPill { get => _showIndex == SHOW_TODAY; set { if (value) ShowIndex = SHOW_TODAY; } }
+        public bool Show7DaysPill { get => _showIndex == SHOW_LAST_7_DAYS; set { if (value) ShowIndex = SHOW_LAST_7_DAYS; } }
+        public bool Show30DaysPill { get => _showIndex == SHOW_LAST_30_DAYS; set { if (value) ShowIndex = SHOW_LAST_30_DAYS; } }
+        public bool ShowCustomPill { get => _showIndex == SHOW_CUSTOM; set { if (value) ShowIndex = SHOW_CUSTOM; } }
+
+        private void FireShowChanged()
+        {
+            FirePropertyChanged(nameof(ShowIndex));
+            FirePropertyChanged(nameof(IsLastVods));
+            FirePropertyChanged(nameof(IsCustomRange));
+            FirePropertyChanged(nameof(ShowLastVodsPill));
+            FirePropertyChanged(nameof(ShowTodayPill));
+            FirePropertyChanged(nameof(Show7DaysPill));
+            FirePropertyChanged(nameof(Show30DaysPill));
+            FirePropertyChanged(nameof(ShowCustomPill));
+        }
 
         public ICommand CancelCommand
         {
@@ -204,12 +244,11 @@ namespace TwitchLeecher.Gui.ViewModels
                 LoadLimitType.LastVods => SHOW_LAST_VODS,
                 LoadLimitType.OnlyToday => SHOW_TODAY,
                 _ when SearchParams.LoadFrom == today.AddDays(-7) && SearchParams.LoadTo == today => SHOW_LAST_7_DAYS,
+                _ when SearchParams.LoadFrom == today.AddDays(-30) && SearchParams.LoadTo == today => SHOW_LAST_30_DAYS,
                 _ => SHOW_CUSTOM
             };
 
-            FirePropertyChanged(nameof(ShowIndex));
-            FirePropertyChanged(nameof(IsLastVods));
-            FirePropertyChanged(nameof(IsCustomRange));
+            FireShowChanged();
         }
 
         // One box for links and IDs: all IDs -> ID search, otherwise IDs become video links -> URL search
@@ -277,12 +316,6 @@ namespace TwitchLeecher.Gui.ViewModels
         }
 
         [RelayCommand]
-        private void BackToResults()
-        {
-            _navigationService.ShowSearchResults();
-        }
-
-        [RelayCommand]
         private void SearchFavourites()
         {
             SearchParams.SearchType = SearchType.Favorites;
@@ -316,26 +349,113 @@ namespace TwitchLeecher.Gui.ViewModels
             RunSearch();
         }
 
-        private void RunSearch()
+        private void LoadRecentSearches()
         {
+            _recentSearches = _runtimeDataService.RuntimeData.RecentSearches
+                .Select(s => new RecentSearchItem(Describe(s), s))
+                .ToList();
+        }
+
+        // Subscribed only while this page is shown: the navigation service may build a form it then discards.
+        public override void OnBeforeShown()
+        {
+            base.OnBeforeShown();
+            _searchService.PropertyChanged += SearchService_PropertyChanged;
+            Results.OnBeforeShown();
+            RefreshPane();
+        }
+
+        public override void OnBeforeHidden()
+        {
+            _searchService.PropertyChanged -= SearchService_PropertyChanged;
+            base.OnBeforeHidden();
+        }
+
+        private void SearchService_PropertyChanged(object sender, PropertyChangedEventArgs e)
+        {
+            if (e.PropertyName is nameof(ISearchService.IsSearching) or nameof(ISearchService.HasSearched)
+                or nameof(ISearchService.Videos))
+            {
+                if (e.PropertyName == nameof(ISearchService.IsSearching) && !_searchService.IsSearching)
+                {
+                    // the finished search was added to the recent list
+                    LoadRecentSearches();
+                    FirePropertyChanged(nameof(RecentSearches));
+                    FirePropertyChanged(nameof(HasRecentSearches));
+                }
+
+                RefreshPane();
+            }
+        }
+
+        private void RefreshPane()
+        {
+            FirePropertyChanged(nameof(IsSearching));
+            FirePropertyChanged(nameof(ShowResults));
+            FirePropertyChanged(nameof(ShowNoResults));
+            FirePropertyChanged(nameof(ShowEmptyState));
+        }
+
+        private async void RunSearch()
+        {
+            if (_checkingChannel)
+            {
+                return;
+            }
+
             try
             {
-                lock (_commandLockObject)
-                {
-                    _dialogService.SetBusy();
-                    // pasted names can carry whitespace/newlines that fail the channel lookup (#56)
-                    SearchParams.Channel = SearchParams.Channel?.Trim();
-                    Validate();
+                _dialogService.SetBusy();
+                // pasted names can carry whitespace/newlines that fail the channel lookup (#56)
+                SearchParams.Channel = SearchParams.Channel?.Trim();
+                Validate();
 
-                    if (!HasErrors)
-                    {
-                        _searchService.PerformSearch(SearchParams);
-                    }
+                if (!HasErrors && SearchParams.SearchType == SearchType.Channel)
+                {
+                    await CheckChannel(SearchParams.Channel);
+                }
+
+                if (!HasErrors)
+                {
+                    _searchService.PerformSearch(SearchParams);
                 }
             }
             catch (Exception ex)
             {
                 _dialogService.ShowAndLogException(ex);
+            }
+        }
+
+        // Asks Twitch in the background, with the loading cards showing meanwhile.
+        private async Task CheckChannel(string channel)
+        {
+            string error = null;
+            _checkingChannel = true;
+            RefreshPane();
+
+            try
+            {
+                if (!await Task.Run(() => _apiService.ChannelExists(channel)))
+                {
+                    error = "The specified channel does not exist on Twitch!";
+                }
+            }
+            catch (HttpRequestException ex)
+            {
+                error = ex.StatusCode == null
+                    ? "Couldn't reach Twitch. Check your internet connection and try again."
+                    : "Twitch answered with an error (" + (int)ex.StatusCode + "). Please try again later.";
+            }
+            finally
+            {
+                _checkingChannel = false;
+                RefreshPane();
+            }
+
+            if (error != null)
+            {
+                SearchParams.AddError(nameof(SearchParams.Channel), error);
+                AddError(nameof(SearchParams), "Invalid Search Parameters!");
             }
         }
 
@@ -363,18 +483,6 @@ namespace TwitchLeecher.Gui.ViewModels
             if (string.IsNullOrWhiteSpace(propertyName) || propertyName == currentProperty)
             {
                 SearchParams.Validate();
-
-                if (
-                    SearchParams.SearchType == SearchType.Channel
-                    && !string.IsNullOrWhiteSpace(SearchParams.Channel)
-                    && !_apiService.ChannelExists(SearchParams.Channel)
-                )
-                {
-                    SearchParams.AddError(
-                        nameof(SearchParams.Channel),
-                        "The specified channel does not exist on Twitch!"
-                    );
-                }
 
                 // The links box is bound to LinksText, so show the Urls/Ids errors there
                 string linksError = (
