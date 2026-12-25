@@ -736,7 +736,7 @@ namespace TwitchLeecher.Gui.ViewModels
         {
             try
             {
-                SearchParameters searchParams = _searchService.LastSearchParams;
+                SearchParameters searchParams = _resultParams;
 
                 if (searchParams == null || searchParams.SearchType != SearchType.Channel ||
                     string.IsNullOrWhiteSpace(searchParams.Channel))

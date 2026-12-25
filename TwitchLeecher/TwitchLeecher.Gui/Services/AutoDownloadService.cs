@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Concurrent;
 using System.Collections.ObjectModel;
 using System.Collections.Specialized;
 using System.ComponentModel;
@@ -49,6 +50,9 @@ namespace TwitchLeecher.Gui.Services
 
         // key: WatchedSearch.Key; value: handled video/clip ids. Only touched by the loop task, so no locking.
         private Dictionary<string, HashSet<string>> _seen;
+
+        // keys of removed searches; the loop task drops them from _seen
+        private readonly ConcurrentQueue<string> _removedKeys = new ConcurrentQueue<string>();
 
         // live VODs already logged as WAITING, so each is logged once instead of every check
         private readonly HashSet<string> _waitingLogged = new HashSet<string>();
@@ -213,6 +217,8 @@ namespace TwitchLeecher.Gui.Services
             {
                 try
                 {
+                    ForgetRemovedSearches();
+
                     bool force = Interlocked.Exchange(ref _checkNow, 0) == 1;
 
                     if (!Enabled && !force)
@@ -239,6 +245,22 @@ namespace TwitchLeecher.Gui.Services
             }
         }
 
+        // A search that is added again later starts over: what was published in between is history, not a find.
+        private void ForgetRemovedSearches()
+        {
+            bool changed = false;
+
+            while (_removedKeys.TryDequeue(out string key))
+            {
+                _seen ??= LoadSeen();
+                changed |= _seen.Remove(key);
+            }
+
+            if (changed)
+            {
+                SaveSeen();
+            }
+        }
         private async Task CheckSearches()
         {
             _seen ??= LoadSeen();
@@ -348,8 +370,19 @@ namespace TwitchLeecher.Gui.Services
                     continue;
                 }
 
-                DownloadParameters downloadParams =
-                    _quickDownloadService.CreateDownloadParams(video, out string problem, quality);
+                DownloadParameters downloadParams;
+                string problem;
+
+                // one failing video must not stop the ones after it; left unseen, so the next check tries it again
+                try
+                {
+                    downloadParams = _quickDownloadService.CreateDownloadParams(video, out problem, quality);
+                }
+                catch (Exception ex)
+                {
+                    Log("ERROR", label, $"{video.Title}: Check failed, retrying next time: {ex.Message}");
+                    continue;
+                }
 
                 // off-peak schedule: outside the window the find waits, paused, until the window opens
                 bool holdForSchedule = !startPaused &&
@@ -404,6 +437,12 @@ namespace TwitchLeecher.Gui.Services
             foreach (WatchedSearch search in e.OldItems?.OfType<WatchedSearch>() ?? Enumerable.Empty<WatchedSearch>())
             {
                 search.PropertyChanged -= Search_PropertyChanged;
+
+                if (!string.IsNullOrEmpty(search.Channel) && !Searches.Any(s => !string.IsNullOrEmpty(s.Channel) && s.Key == search.Key))
+                {
+                    _removedKeys.Enqueue(search.Key);
+                    _wake.Release();
+                }
             }
 
             foreach (WatchedSearch search in e.NewItems?.OfType<WatchedSearch>() ?? Enumerable.Empty<WatchedSearch>())
