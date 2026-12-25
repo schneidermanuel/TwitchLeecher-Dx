@@ -366,24 +366,16 @@ namespace TwitchLeecher.Gui.ViewModels
         {
             try
             {
-                Preferences currentPrefs = _preferencesService.CurrentPreferences;
+                // Do not execute any string as command
+                if (!video.Url.ToString().StartsWith("https://")) {
+                    throw new Exception("Unsupported video URL");
+                }
 
-                if (currentPrefs.MiscUseExternalPlayer)
-                {
-                    Process.Start(currentPrefs.MiscExternalPlayer, video.Url.ToString());
-                }
-                else
-                {
-                    // Do not execute any string as command
-                    if (!video.Url.ToString().StartsWith("https://")) {
-                        throw new Exception("Unsupported video URL");
-                    }
-                    
-                    Process.Start(new ProcessStartInfo(video.Url.ToString()) {
-                        UseShellExecute = true,
-                        Verb = "open"
-                    });
-                }
+                // always the browser: a video player can't open a Twitch page
+                Process.Start(new ProcessStartInfo(video.Url.ToString()) {
+                    UseShellExecute = true,
+                    Verb = "open"
+                });
             }
             catch (Exception ex)
             {
