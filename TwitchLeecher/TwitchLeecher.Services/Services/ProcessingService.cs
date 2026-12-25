@@ -100,14 +100,14 @@ namespace TwitchLeecher.Services.Services
 
 
         public void ConvertVideo(Action<string> log, Action<string> setStatus, Action<double> setProgress,
-            Action<bool> setIsIndeterminate, string sourceFile, string outputFile, CropInfo cropInfo, CancellationToken cancellationToken)
+            Action<bool> setIsIndeterminate, string sourceFile, string outputFile, CropInfo cropInfo, CancellationToken cancellationToken, string codecs = null)
         {
-            RunFfmpeg(log, setStatus, setProgress, setIsIndeterminate, sourceFile, outputFile, cropInfo, null, cancellationToken);
+            RunFfmpeg(log, setStatus, setProgress, setIsIndeterminate, sourceFile, outputFile, cropInfo, null, cancellationToken, codecs);
         }
 
         public IEnumerable<string> ConvertParts(Action<string> log, Action<string> setStatus,
             Action<double> setProgress, Action<bool> setIsIndeterminate, TwitchPlaylist vodPlaylist,
-            string outputFile, CropInfo cropInfo, CancellationToken cancellationToken)
+            string outputFile, CropInfo cropInfo, CancellationToken cancellationToken, string codecs = null)
         {
             // Streams init segment + chunks (the exact bytes ConcatParts would write) into ffmpeg's stdin, so no
             // merged intermediate file is needed. stdin is not seekable, so for CropStart ffmpeg reads the chunks
@@ -118,7 +118,7 @@ namespace TwitchLeecher.Services.Services
             {
                 string playlistFile = WriteLocalPlaylist(vodPlaylist, warnings);
                 RunFfmpeg(log, setStatus, setProgress, setIsIndeterminate, playlistFile, Path.GetFullPath(outputFile), cropInfo,
-                    null, cancellationToken);
+                    null, cancellationToken, codecs);
                 return warnings;
             }
 
@@ -161,7 +161,7 @@ namespace TwitchLeecher.Services.Services
                         return;
                     }
                 }
-            }, cancellationToken);
+            }, cancellationToken, codecs);
 
             return warnings;
         }
@@ -224,9 +224,16 @@ namespace TwitchLeecher.Services.Services
         // misses the first keyframe, and the picture comes in 2 s late. Starting up to 0.13 s early can't be noticed.
         internal static bool NeedsSeek(CropInfo cropInfo) => cropInfo.CropStart && cropInfo.Start >= 0.13;
 
+        // ffmpeg marks H.265 in an MP4 as "hev1", which macOS shows no thumbnail for; "hvc1" it does. Takes Twitch's codecs.
+        // Not for other codecs: ffmpeg stops with an error.
+        internal static string[] VideoTagArgs(string codec) =>
+            codec != null && new[] { "hvc1", "hev1" }.Any(codec.Contains)
+                ? new[] { "-tag:v", "hvc1" }
+                : Array.Empty<string>();
+
         private void RunFfmpeg(Action<string> log, Action<string> setStatus, Action<double> setProgress,
             Action<bool> setIsIndeterminate, string sourceFile, string outputFile, CropInfo cropInfo,
-            Action<Stream> feedStdin, CancellationToken cancellationToken = default)
+            Action<Stream> feedStdin, CancellationToken cancellationToken = default, string codecs = null)
         {
             bool piped = feedStdin != null;
 
@@ -268,6 +275,12 @@ namespace TwitchLeecher.Services.Services
             psi.ArgumentList.Add(piped ? "pipe:0" : sourceFile);
             psi.ArgumentList.Add("-c:v");
             psi.ArgumentList.Add("copy");
+
+            foreach (string arg in VideoTagArgs(codecs))
+            {
+                psi.ArgumentList.Add(arg);
+            }
+
             psi.ArgumentList.Add("-c:a");
             psi.ArgumentList.Add("copy");
 
