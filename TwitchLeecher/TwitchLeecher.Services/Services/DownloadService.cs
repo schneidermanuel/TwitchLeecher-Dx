@@ -1032,7 +1032,7 @@ namespace TwitchLeecher.Services.Services
 
             log(Environment.NewLine + "Embedding " + ids.Count + " emotes...");
 
-            using (WebClient webClient = new WebClient())
+            using (HttpRequestClient webClient = new HttpRequestClient())
             {
                 foreach (string id in ids)
                 {
@@ -1040,12 +1040,12 @@ namespace TwitchLeecher.Services.Services
 
                     try
                     {
-                        string base64 = Convert.ToBase64String(webClient.DownloadData(ChatHtmlWriter.EmoteUrl(id)));
+                        string base64 = Convert.ToBase64String(webClient.DownloadData(ChatHtmlWriter.EmoteUrl(id), cancellationToken));
                         // animated emotes come back as GIF, so keep the server's type
-                        string type = webClient.ResponseHeaders?[HttpResponseHeader.ContentType] ?? "image/png";
+                        string type = webClient.GetResponseHeader("Content-Type") ?? "image/png";
                         sources[id] = "data:" + type + ";base64," + base64;
                     }
-                    catch (WebException ex)
+                    catch (HttpRequestException ex)
                     {
                         log(Environment.NewLine + "Emote " + id + " could not be downloaded: " + ex.Message);
                     }

@@ -1122,7 +1122,7 @@ namespace TwitchLeecher.Services.Services
 
         // A failed page must not pass for the end of the chat, or the saved chat stops short without a word.
         // checkCanceled throws when the download was canceled.
-        private static JToken GetChatPage(WebClient webClient, string request, Action checkCanceled)
+        private static JToken GetChatPage(HttpRequestClient webClient, string request, Action checkCanceled)
         {
             const int attempts = 3;
 
@@ -1135,12 +1135,12 @@ namespace TwitchLeecher.Services.Services
 
                     if (comments is not JObject && reply["errors"] is JArray { Count: > 0 } errors)
                     {
-                        throw new WebException("Twitch could not load the chat: " + errors[0]?["message"]);
+                        throw new HttpRequestException("Twitch could not load the chat: " + errors[0]?["message"]);
                     }
 
                     return comments;
                 }
-                catch (WebException) when (attempt < attempts)
+                catch (HttpRequestException) when (attempt < attempts)
                 {
                     checkCanceled();
                     Thread.Sleep(TimeSpan.FromSeconds(2 * attempt));
