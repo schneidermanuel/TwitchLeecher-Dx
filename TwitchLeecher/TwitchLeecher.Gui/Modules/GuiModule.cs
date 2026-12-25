@@ -25,10 +25,11 @@ namespace TwitchLeecher.Gui.Modules
             services.AddTransient<LoadingViewModel>();
             services.AddTransient<LogViewModel>();
             services.AddTransient<PreferencesViewModel>();
-            services.AddTransient<SearchResultViewModel>();
             services.AddTransient<SearchViewModel>();
             services.AddTransient<SubOnlyViewModel>();
             services.AddTransient<UpdateInfoViewModel>();
+            // one instance, shown in the right-hand pane of the Search page (keeps sort, selection and scroll)
+            services.AddSingleton<SearchResultViewModel>();
         }
 
         #endregion Methods
