@@ -7,7 +7,8 @@ namespace TwitchLeecher.Services.Interfaces
 {
     public interface IApiService
     {
-        bool ValidateAuthentication(string accessToken, bool subOnly);
+        // true = accepted, false = Twitch rejected the token, null = could not tell (offline, Twitch down)
+        bool? ValidateAuthentication(string accessToken, bool subOnly);
 
         // Twitch login of the last main token that validated, for "Signed in as"
         string SignedInLogin { get; }

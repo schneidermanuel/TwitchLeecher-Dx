@@ -66,13 +66,25 @@ namespace TwitchLeecher.Services.Services
             return curAuthInfo;
         }
 
-        public bool ValidateAuthentication(string accessToken, bool subOnly)
+        public bool? ValidateAuthentication(string accessToken, bool subOnly)
         {
             AuthInfo authInfo = GetCurrentAuthInfo();
 
             if (!string.IsNullOrWhiteSpace(accessToken))
             {
-                if (_apiService.ValidateAuthentication(accessToken, subOnly))
+                bool? valid = _apiService.ValidateAuthentication(accessToken, subOnly);
+
+                if (valid == null)
+                {
+                    if (accessToken == (subOnly ? authInfo.AccessTokenSubOnly : authInfo.AccessToken))
+                    {
+                        FireIsAuthorizedChanged(authInfo);
+                    }
+
+                    return null;
+                }
+
+                if (valid.Value)
                 {
                     if (subOnly)
                     {

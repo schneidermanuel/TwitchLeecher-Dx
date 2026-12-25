@@ -40,7 +40,7 @@ namespace TwitchLeecher.Services.Services
                             "Token recieved, you can close this window!");
                     await context.Response.OutputStream.WriteAsync(buffer, 0, buffer.Length);
                     context.Response.Close();
-                    if (_authService.ValidateAuthentication(accessToken, false))
+                    if (_authService.ValidateAuthentication(accessToken, false) == true)
                     {
                         FireSubOnlyAuthenticationSuccess();
                     }

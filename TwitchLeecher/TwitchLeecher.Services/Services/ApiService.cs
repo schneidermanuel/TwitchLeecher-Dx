@@ -11,6 +11,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Web;
+using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using TwitchLeecher.Core.Constants;
 using TwitchLeecher.Core.Enums;
@@ -163,7 +164,7 @@ namespace TwitchLeecher.Services.Services
 
         public string SignedInLogin { get; private set; }
 
-        public bool ValidateAuthentication(string accessToken, bool subOnly)
+        public bool? ValidateAuthentication(string accessToken, bool subOnly)
         {
             if (string.IsNullOrWhiteSpace(accessToken))
             {
@@ -174,45 +175,42 @@ namespace TwitchLeecher.Services.Services
             {
                 webClient.AddHeader("Authorization", $"Bearer {accessToken}");
 
-                string jsonStr = null;
+                JObject json;
 
                 try
                 {
-                    jsonStr = webClient.DownloadString(AUTH_URL);
+                    json = JObject.Parse(webClient.DownloadString(AUTH_URL));
                 }
-                catch (HttpRequestException)
+                catch (HttpRequestException ex)
                 {
-                    // Any HttpRequestException indicates that the access token could not be verified
-                    return false;
+                    // only 401 means the token is bad; anything else is network or Twitch trouble
+                    return ex.StatusCode == HttpStatusCode.Unauthorized ? false : null;
+                }
+                catch (JsonException)
+                {
+                    // not an answer from Twitch, e.g. the login page of a public Wi-Fi
+                    return null;
                 }
 
-                if (!string.IsNullOrWhiteSpace(jsonStr))
-                {
-                    JObject json = JObject.Parse(jsonStr);
+                string login = json.Value<string>("login");
+                string userId = json.Value<string>("user_id");
+                string clientId = json.Value<string>("client_id");
 
-                    if (json != null)
+                string checkClientId = subOnly ? Constants.ClientIdWeb : Constants.ClientId;
+
+                if (
+                    !string.IsNullOrWhiteSpace(login)
+                    && !string.IsNullOrWhiteSpace(userId)
+                    && !string.IsNullOrWhiteSpace(clientId)
+                    && clientId.Equals(checkClientId, StringComparison.OrdinalIgnoreCase)
+                )
+                {
+                    if (!subOnly)
                     {
-                        string login = json.Value<string>("login");
-                        string userId = json.Value<string>("user_id");
-                        string clientId = json.Value<string>("client_id");
-
-                        string checkClientId = subOnly ? Constants.ClientIdWeb : Constants.ClientId;
-
-                        if (
-                            !string.IsNullOrWhiteSpace(login)
-                            && !string.IsNullOrWhiteSpace(userId)
-                            && !string.IsNullOrWhiteSpace(clientId)
-                            && clientId.Equals(checkClientId, StringComparison.OrdinalIgnoreCase)
-                        )
-                        {
-                            if (!subOnly)
-                            {
-                                SignedInLogin = login;
-                            }
-
-                            return true;
-                        }
+                        SignedInLogin = login;
                     }
+
+                    return true;
                 }
             }
 
