@@ -37,6 +37,7 @@ namespace TwitchLeecher.Core.Models
         private double _bytesPerSecond;
 
         private string _failureReason;
+        private volatile bool _chunksDone;
         private volatile bool _pauseRequested;
         private volatile bool _cancelRequested;
 
@@ -80,10 +81,12 @@ namespace TwitchLeecher.Core.Models
                 FirePropertyChanged(nameof(CanRetry));
                 FirePropertyChanged(nameof(Status));
                 FirePropertyChanged(nameof(IsDownloading));
+                FirePropertyChanged(nameof(CanPause));
                 FirePropertyChanged(nameof(IsQueued));
                 FirePropertyChanged(nameof(IsPaused));
                 FirePropertyChanged(nameof(IsFailed));
                 FirePropertyChanged(nameof(HasWarnings));
+                FirePropertyChanged(nameof(ShowsLog));
                 FirePropertyChanged(nameof(StatusChip));
                 FirePropertyChanged(nameof(MetaLine));
                 FirePropertyChanged(nameof(DetailLine));
@@ -156,11 +159,17 @@ namespace TwitchLeecher.Core.Models
 
         public bool IsDownloading => DownloadState == DownloadState.Downloading;
 
+        /// <summary>False once the chunks are being joined or converted: that step can only finish or be canceled.</summary>
+        public bool CanPause => IsDownloading && !_chunksDone;
+
         public bool IsQueued => DownloadState == DownloadState.Queued;
 
         public bool IsPaused => DownloadState == DownloadState.Paused;
 
         public bool IsFailed => CanRetry;
+
+        /// <summary>The card says "see log" or why it failed, so it offers the log.</summary>
+        public bool ShowsLog => IsFailed || HasWarnings || (IsPaused && FailureReason != null);
 
         public bool IsFinished => IsDone || IsFailed;
 
@@ -289,6 +298,11 @@ namespace TwitchLeecher.Core.Models
                         return string.Empty;
 
                     case DownloadState.Paused:
+                        if (FailureReason != null)
+                        {
+                            return FailureReason + " · paused at " + Progress.ToString("0") + "%";
+                        }
+
                         return BytesDownloaded > 0
                             ? "Paused at " + Progress.ToString("0") + "%"
                             : "Paused, waiting for you";
@@ -387,12 +401,19 @@ namespace TwitchLeecher.Core.Models
             _bytesPerSecond = 0;
         }
 
+        public void SetChunksDone()
+        {
+            _chunksDone = true;
+            FirePropertyChanged(nameof(CanPause));
+        }
+
         /// <summary>Clears byte counters, e.g. before a retry that starts from scratch.</summary>
         public void ResetTransfer()
         {
             Interlocked.Exchange(ref _bytesDownloaded, 0);
             Volatile.Write(ref _transferFraction, 0);
             SetTransferring(false);
+            _chunksDone = false;
             FailureReason = null;
         }
 

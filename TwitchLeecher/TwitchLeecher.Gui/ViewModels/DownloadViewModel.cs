@@ -272,6 +272,10 @@ namespace TwitchLeecher.Gui.ViewModels
         {
             try
             {
+                // a typed name too: right extension, not too long
+                _downloadParams.Filename =
+                    _filenameService.EnsureExtension(_downloadParams.Filename, _downloadParams.DisableConversion);
+
                 Validate();
 
                 if (!HasErrors)

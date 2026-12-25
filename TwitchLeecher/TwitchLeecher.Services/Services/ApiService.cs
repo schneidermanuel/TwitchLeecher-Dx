@@ -113,6 +113,31 @@ namespace TwitchLeecher.Services.Services
             return wc;
         }
 
+        // Twitch sometimes answers the first request after a start with status 200 and an empty "data" object, without
+        // an error. The same request works a moment later. (A video that doesn't exist gives a field with null.)
+        private static string QueryGql(HttpRequestClient wc, string request)
+        {
+            const int maxTries = 4;
+
+            for (int attempt = 1; ; attempt++)
+            {
+                string reply = wc.UploadString(GQL_URL, request);
+
+                if (attempt == maxTries || !IsEmptyGqlReply(reply))
+                {
+                    return reply;
+                }
+
+                Thread.Sleep(500 * attempt);
+            }
+        }
+
+        private static bool IsEmptyGqlReply(string reply)
+        {
+            JObject json = JObject.Parse(reply);
+            return json["data"] is JObject { Count: 0 } && json["errors"] == null;
+        }
+
         private void SetNextRequestTime(HttpRequestClient wc)
         {
             string remainingStr = wc.GetResponseHeader("Ratelimit-Remaining");
@@ -654,7 +679,7 @@ namespace TwitchLeecher.Services.Services
                 string request = "{\"operationName\":\"VideoAccessToken_Clip\",\"variables\":{\"slug\":\"" + slug +
                                  "\"},\"extensions\":{\"persistedQuery\":{\"version\":1,\"sha256Hash\":\"36b89d2507fce29e5ca551df756d27c1cfe079e2609642b4390aa4c35796eb11\"}}}";
 
-                JToken clipJson = JObject.Parse(webClient.UploadString(GQL_URL, request)).SelectToken("$.data.clip");
+                JToken clipJson = JObject.Parse(QueryGql(webClient, request)).SelectToken("$.data.clip");
 
                 if (clipJson == null || !clipJson.HasValues)
                 {
@@ -791,7 +816,7 @@ namespace TwitchLeecher.Services.Services
             using (HttpRequestClient webClient = CreateGqlWebClient())
             {
                 var gqlPlaybackAccessToken = CreateGqlPlaybackAccessToken(id);
-                string accessTokenStr = webClient.UploadString(GQL_URL, gqlPlaybackAccessToken);
+                string accessTokenStr = QueryGql(webClient, gqlPlaybackAccessToken);
 
                 JObject accessTokenJson = JObject.Parse(accessTokenStr);
 
@@ -1130,7 +1155,7 @@ namespace TwitchLeecher.Services.Services
             {
                 try
                 {
-                    JObject reply = JObject.Parse(webClient.UploadString(GQL_URL, request));
+                    JObject reply = JObject.Parse(QueryGql(webClient, request));
                     JToken comments = reply.SelectToken("$.data.video.comments");
 
                     if (comments is not JObject && reply["errors"] is JArray { Count: > 0 } errors)

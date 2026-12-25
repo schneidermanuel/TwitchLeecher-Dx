@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Text;
@@ -16,6 +17,8 @@ namespace TwitchLeecher.Services.Services
 {
     internal class ProcessingService : IProcessingService
     {
+        private const string PLAYLIST_FILE = "chunks.m3u8";
+
         #region Constants
 
         public string FFMPEGExe =>
@@ -32,7 +35,7 @@ namespace TwitchLeecher.Services.Services
         #region Methods
 
         public IEnumerable<string> ConcatParts(Action<string> log, Action<string> setStatus, Action<double> setProgress,
-            TwitchPlaylist vodPlaylist, string concatFile)
+            TwitchPlaylist vodPlaylist, string concatFile, CancellationToken cancellationToken)
         {
             var warnings = new List<string>();
             
@@ -66,6 +69,13 @@ namespace TwitchLeecher.Services.Services
 
                 for (int i = 0; i < partsCount; i++)
                 {
+                    if (cancellationToken.IsCancellationRequested)
+                    {
+                        outputStream.Close();
+                        FileSystem.DeleteFile(concatFile);
+                        cancellationToken.ThrowIfCancellationRequested();
+                    }
+
                     TwitchPlaylistPart part = vodPlaylist[i];
 
                     if (!File.Exists(part.LocalFile)) {
@@ -90,24 +100,27 @@ namespace TwitchLeecher.Services.Services
 
 
         public void ConvertVideo(Action<string> log, Action<string> setStatus, Action<double> setProgress,
-            Action<bool> setIsIndeterminate, string sourceFile, string outputFile, CropInfo cropInfo)
+            Action<bool> setIsIndeterminate, string sourceFile, string outputFile, CropInfo cropInfo, CancellationToken cancellationToken, string codecs = null)
         {
-            RunFfmpeg(log, setStatus, setProgress, setIsIndeterminate, sourceFile, outputFile, cropInfo, null);
+            RunFfmpeg(log, setStatus, setProgress, setIsIndeterminate, sourceFile, outputFile, cropInfo, null, cancellationToken, codecs);
         }
 
         public IEnumerable<string> ConvertParts(Action<string> log, Action<string> setStatus,
             Action<double> setProgress, Action<bool> setIsIndeterminate, TwitchPlaylist vodPlaylist,
-            string outputFile, CropInfo cropInfo, CancellationToken cancellationToken)
+            string outputFile, CropInfo cropInfo, CancellationToken cancellationToken, string codecs = null)
         {
             // Streams init segment + chunks (the exact bytes ConcatParts would write) into ffmpeg's stdin, so no
-            // merged intermediate file is needed. stdin is not seekable, so the input-side -ss used for CropStart
-            // cannot work here; callers must use ConcatParts + ConvertVideo when CropStart is set.
+            // merged intermediate file is needed. stdin is not seekable, so for CropStart ffmpeg reads the chunks
+            // through a playlist instead.
+            var warnings = new List<string>();
+
             if (cropInfo.CropStart)
             {
-                throw new InvalidOperationException("Streaming conversion does not support CropStart.");
+                string playlistFile = WriteLocalPlaylist(vodPlaylist, warnings);
+                RunFfmpeg(log, setStatus, setProgress, setIsIndeterminate, playlistFile, Path.GetFullPath(outputFile), cropInfo,
+                    null, cancellationToken, codecs);
+                return warnings;
             }
-
-            var warnings = new List<string>();
 
             RunFfmpeg(log, setStatus, setProgress, setIsIndeterminate, null, outputFile, cropInfo, stdin =>
             {
@@ -148,9 +161,38 @@ namespace TwitchLeecher.Services.Services
                         return;
                     }
                 }
-            }, cancellationToken);
+            }, cancellationToken, codecs);
 
             return warnings;
+        }
+
+        // Seeking in the merged .ts lost the picture up to the next keyframe (up to 2 s of sound only); through a playlist
+        // ffmpeg starts at the keyframe before the cut. Only for .ts chunks: with MP4 ones it is the other way round.
+        private static string WriteLocalPlaylist(TwitchPlaylist vodPlaylist, List<string> warnings)
+        {
+            if (vodPlaylist.InitSegment != null)
+            {
+                throw new InvalidOperationException("MP4 chunks must be merged before they are cropped.");
+            }
+
+            StringBuilder sb = new StringBuilder("#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-TARGETDURATION:" +
+                (int)Math.Ceiling(vodPlaylist.Max(p => p.Length)) + "\n#EXT-X-PLAYLIST-TYPE:VOD\n");
+
+            foreach (TwitchPlaylistPart part in vodPlaylist)
+            {
+                if (!File.Exists(part.LocalFile))
+                {
+                    warnings.Add($"Warning: missing VOD segment: {part.LocalFile}");
+                    continue;
+                }
+
+                sb.Append("#EXTINF:").Append(part.Length.ToString(CultureInfo.InvariantCulture)).Append(",\n")
+                    .Append(Path.GetFileName(part.LocalFile)).Append('\n');
+            }
+
+            string playlistFile = Path.Combine(Path.GetDirectoryName(vodPlaylist[0].LocalFile), PLAYLIST_FILE);
+            File.WriteAllText(playlistFile, sb.Append("#EXT-X-ENDLIST\n").ToString());
+            return playlistFile;
         }
 
         // Copies a chunk into ffmpeg's stdin and deletes it. Returns false if ffmpeg closed its input early.
@@ -178,9 +220,20 @@ namespace TwitchLeecher.Services.Services
             return true;
         }
 
+        // ffmpeg 7.1 moves a seek back by 0.125 s when the video has B-frames. That close to the first chunk's start it then
+        // misses the first keyframe, and the picture comes in 2 s late. Starting up to 0.13 s early can't be noticed.
+        internal static bool NeedsSeek(CropInfo cropInfo) => cropInfo.CropStart && cropInfo.Start >= 0.13;
+
+        // ffmpeg marks H.265 in an MP4 as "hev1", which macOS shows no thumbnail for; "hvc1" it does. Takes Twitch's codecs.
+        // Not for other codecs: ffmpeg stops with an error.
+        internal static string[] VideoTagArgs(string codec) =>
+            codec != null && new[] { "hvc1", "hev1" }.Any(codec.Contains)
+                ? new[] { "-tag:v", "hvc1" }
+                : Array.Empty<string>();
+
         private void RunFfmpeg(Action<string> log, Action<string> setStatus, Action<double> setProgress,
             Action<bool> setIsIndeterminate, string sourceFile, string outputFile, CropInfo cropInfo,
-            Action<Stream> feedStdin, CancellationToken cancellationToken = default)
+            Action<Stream> feedStdin, CancellationToken cancellationToken = default, string codecs = null)
         {
             bool piped = feedStdin != null;
 
@@ -201,11 +254,18 @@ namespace TwitchLeecher.Services.Services
                 CreateNoWindow = true
             };
 
+            if (!piped && Path.GetFileName(sourceFile) == PLAYLIST_FILE)
+            {
+                // run in the chunk folder: ffmpeg reads a full playlist path as a URL, and a "#" or "?" in it breaks that
+                psi.WorkingDirectory = Path.GetDirectoryName(sourceFile);
+                sourceFile = PLAYLIST_FILE;
+            }
+
             // ffmpeg reads stdin for interactive commands; inherited garbage there corrupted conversions (#92)
             psi.ArgumentList.Add("-nostdin");
             psi.ArgumentList.Add("-y");
 
-            if (cropInfo.CropStart)
+            if (NeedsSeek(cropInfo))
             {
                 psi.ArgumentList.Add("-ss");
                 psi.ArgumentList.Add(cropInfo.Start.ToString(CultureInfo.InvariantCulture));
@@ -213,12 +273,14 @@ namespace TwitchLeecher.Services.Services
 
             psi.ArgumentList.Add("-i");
             psi.ArgumentList.Add(piped ? "pipe:0" : sourceFile);
-            psi.ArgumentList.Add("-analyzeduration");
-            psi.ArgumentList.Add(int.MaxValue.ToString(CultureInfo.InvariantCulture));
-            psi.ArgumentList.Add("-probesize");
-            psi.ArgumentList.Add(int.MaxValue.ToString(CultureInfo.InvariantCulture));
             psi.ArgumentList.Add("-c:v");
             psi.ArgumentList.Add("copy");
+
+            foreach (string arg in VideoTagArgs(codecs))
+            {
+                psi.ArgumentList.Add(arg);
+            }
+
             psi.ArgumentList.Add("-c:a");
             psi.ArgumentList.Add("copy");
 
@@ -281,6 +343,12 @@ namespace TwitchLeecher.Services.Services
                 p.BeginErrorReadLine();
                 p.BeginOutputReadLine();
 
+                // a cancel stops ffmpeg straight away; the exit code below then reports it
+                using CancellationTokenRegistration killOnCancel = cancellationToken.Register(() =>
+                {
+                    try { p.Kill(true); } catch { }
+                });
+
                 if (piped)
                 {
                     try
@@ -294,6 +362,7 @@ namespace TwitchLeecher.Services.Services
                         try { if (!p.HasExited) p.Kill(true); } catch { }
                         p.WaitForExit();
                         try { if (File.Exists(outputFile)) File.Delete(outputFile); } catch { }
+                        cancellationToken.ThrowIfCancellationRequested();
                         throw;
                     }
                 }
@@ -306,6 +375,10 @@ namespace TwitchLeecher.Services.Services
                 }
                 else
                 {
+                    // a half-written video looks finished and blocks the retry with "File already exists"
+                    try { if (File.Exists(outputFile)) File.Delete(outputFile); } catch { }
+                    cancellationToken.ThrowIfCancellationRequested();
+
                     if (!logQueue.IsEmpty)
                     {
                         foreach (string line in logQueue)
