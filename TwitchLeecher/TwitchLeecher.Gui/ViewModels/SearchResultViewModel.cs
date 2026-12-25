@@ -31,6 +31,7 @@ namespace TwitchLeecher.Gui.ViewModels
         private readonly object _commandLockObject;
 
         private ICommand _viewCommand;
+        private bool _preparingDownload;
         private ICommand _downloadCommand;
         private ICommand _seachCommand;
 
@@ -179,44 +180,52 @@ namespace TwitchLeecher.Gui.ViewModels
             }
         }
 
-        private void DownloadVideo(string id)
+        private async void DownloadVideo(string id)
         {
+            TwitchVideo video = Videos.FirstOrDefault(v => v.Id == id);
+
+            // a second click while Twitch is still answering the first would open or queue it twice
+            if (video == null || _preparingDownload)
+            {
+                return;
+            }
+
+            _preparingDownload = true;
+
             try
             {
-                lock (_commandLockObject)
+                // API calls off the UI thread so the window stays responsive
+                (DownloadParameters downloadParams, string problem) = await Task.Run(() =>
                 {
-                    if (!string.IsNullOrWhiteSpace(id))
-                    {
-                        TwitchVideo video = Videos.Where(v => v.Id == id).FirstOrDefault();
+                    DownloadParameters p = CreateDownloadParams(video, out string reason);
+                    return (p, reason);
+                });
 
-                        if (video != null)
-                        {
-                            DownloadParameters downloadParams = CreateDownloadParams(video, out string problem);
+                if (downloadParams == null)
+                {
+                    _dialogService.ShowMessageBox(problem, "Download", MessageBoxButton.OK,
+                        MessageBoxImage.Exclamation);
+                    return;
+                }
 
-                            if (downloadParams == null)
-                            {
-                                _dialogService.ShowMessageBox(problem, "Download", MessageBoxButton.OK,
-                                    MessageBoxImage.Exclamation);
-                                return;
-                            }
-
-                            if (_preferencesService.CurrentPreferences.DownloadQuickDownload)
-                            {
-                                // #96: skip the dialog and queue with the default settings
-                                string notQueued = TryEnqueue(downloadParams);
-                                _notificationService.ShowNotification(notQueued ?? "Download added");
-                            }
-                            else
-                            {
-                                _navigationService.ShowDownload(downloadParams);
-                            }
-                        }
-                    }
+                if (_preferencesService.CurrentPreferences.DownloadQuickDownload)
+                {
+                    // #96: skip the dialog and queue with the default settings
+                    string notQueued = TryEnqueue(downloadParams);
+                    _notificationService.ShowNotification(notQueued ?? "Download added");
+                }
+                else
+                {
+                    _navigationService.ShowDownload(downloadParams);
                 }
             }
             catch (Exception ex)
             {
                 _dialogService.ShowAndLogException(ex);
+            }
+            finally
+            {
+                _preparingDownload = false;
             }
         }
 

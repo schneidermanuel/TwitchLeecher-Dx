@@ -10,6 +10,7 @@ using System.Net.Http;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
+using System.Threading.Tasks;
 using System.Web;
 using Newtonsoft.Json.Linq;
 using TwitchLeecher.Core.Constants;
@@ -34,7 +35,6 @@ namespace TwitchLeecher.Services.Services
         private const string REVOKE_URL = "https://id.twitch.tv/oauth2/revoke";
         private const string USERS_URL = "https://api.twitch.tv/helix/users";
         private const string VIDEOS_URL = "https://api.twitch.tv/helix/videos";
-        private const string CHANNELS_URL = "https://api.twitch.tv/helix/channels";
         private const string CLIPS_URL = "https://api.twitch.tv/helix/clips";
         // v2 + supported_codecs is what the Twitch web player uses; v1 never lists HEVC/AV1 renditions (#48)
         private const string PLAYLISTS_URL = "https://usher.ttvnw.net/vod/v2/{0}.m3u8";
@@ -297,29 +297,7 @@ namespace TwitchLeecher.Services.Services
 
                             if (!string.IsNullOrWhiteSpace(id))
                             {
-                                using (HttpRequestClient webClientChannel = CreateApiWebClient())
-                                {
-                                    webClientChannel.AddQuery("broadcaster_id", id);
-
-                                    try
-                                    {
-                                        WaitForNextRequest();
-
-                                        _ = webClientChannel.DownloadString(CHANNELS_URL);
-
-                                        SetNextRequestTime(webClient);
-
-                                        return id;
-                                    }
-                                    catch (HttpRequestException)
-                                    {
-                                        return null;
-                                    }
-                                    catch (Exception)
-                                    {
-                                        throw;
-                                    }
-                                }
+                                return id;
                             }
                         }
                     }
@@ -342,7 +320,7 @@ namespace TwitchLeecher.Services.Services
             if (searchType == SearchType.Channel)
             {
                 return SearchChannel(
-                    searchParams.Channel,
+                    GetChannelIdByName(searchParams.Channel),
                     searchParams.VideoType,
                     searchParams.LoadLimitType,
                     searchParams.LoadFrom.Value,
@@ -374,41 +352,82 @@ namespace TwitchLeecher.Services.Services
             DateTime loadTo
         )
         {
-            var results = new ObservableCollection<TwitchVideo>();
-            var favoriteChannels =
+            string[] favoriteChannels =
                 _preferencesService.CurrentPreferences.SearchFavouriteChannels.ToArray();
-            foreach (var channel in favoriteChannels)
-            {
-                if (!ChannelExists(channel))
-                {
-                    var message = $"Can't load videos from channel '{channel}'";
-                    _eventAggregator.GetEvent<LogEvent>().PublishOnUiThread(message);
-                    continue;
-                }
+            Dictionary<string, string> channelIds = GetChannelIdsByName(favoriteChannels);
+            var videos = new IEnumerable<TwitchVideo>[favoriteChannels.Length];
 
-                var videos = SearchChannel(
-                    channel,
-                    videoType,
-                    LoadLimitType.Timespan,
-                    loadFrom,
-                    loadTo,
-                    0
-                );
-                foreach (TwitchVideo video in videos)
+            try
+            {
+                // shortcut: 4 at once, raise it if long favourites lists are still slow and Twitch allows more
+                Parallel.For(0, favoriteChannels.Length, new ParallelOptions { MaxDegreeOfParallelism = 4 }, i =>
                 {
-                    results.Add(video);
+                    videos[i] = channelIds.TryGetValue(favoriteChannels[i], out string channelId)
+                        ? SearchChannel(channelId, videoType, LoadLimitType.Timespan, loadFrom, loadTo, 0)
+                        : Enumerable.Empty<TwitchVideo>();
+                });
+            }
+            catch (AggregateException ex)
+            {
+                // the first real error, as when the channels were searched one after the other
+                System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(ex.InnerExceptions[0]).Throw();
+            }
+
+            foreach (string channel in favoriteChannels.Where(c => !channelIds.ContainsKey(c)))
+            {
+                _eventAggregator.GetEvent<LogEvent>().PublishOnUiThread($"Can't load videos from channel '{channel}'");
+            }
+
+            return new ObservableCollection<TwitchVideo>(
+                videos.SelectMany(v => v).OrderByDescending(video => video.RecordedDate)
+            );
+        }
+
+        // Twitch looks up to 100 channels up in one request; channels it doesn't know are left out
+        private Dictionary<string, string> GetChannelIdsByName(string[] channels)
+        {
+            var ids = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+
+            foreach (string[] names in channels.Where(c => !string.IsNullOrWhiteSpace(c)).Chunk(100))
+            {
+                try
+                {
+                    using (HttpRequestClient webClient = CreateApiWebClient())
+                    {
+                        WaitForNextRequest();
+
+                        string result = webClient.DownloadString(
+                            USERS_URL + "?" + string.Join("&", names.Select(n => "login=" + Uri.EscapeDataString(n)))
+                        );
+
+                        SetNextRequestTime(webClient);
+
+                        foreach (JToken user in JObject.Parse(result).Value<JArray>("data"))
+                        {
+                            ids[user.Value<string>("login")] = user.Value<string>("id");
+                        }
+                    }
+                }
+                catch (HttpRequestException)
+                {
+                    // one name Twitch doesn't accept fails the whole request: look these up one by one
+                    foreach (string name in names)
+                    {
+                        string id = GetChannelIdByName(name);
+
+                        if (id != null)
+                        {
+                            ids[name] = id;
+                        }
+                    }
                 }
             }
 
-            results = new ObservableCollection<TwitchVideo>(
-                results.OrderByDescending(video => video.RecordedDate)
-            );
-
-            return results;
+            return ids;
         }
 
         private ObservableCollection<TwitchVideo> SearchChannel(
-            string channel,
+            string channelId,
             VideoType videoType,
             LoadLimitType loadLimit,
             DateTime loadFrom,
@@ -416,13 +435,6 @@ namespace TwitchLeecher.Services.Services
             int loadLastVods
         )
         {
-            if (string.IsNullOrWhiteSpace(channel))
-            {
-                throw new ArgumentNullException(nameof(channel));
-            }
-
-            string channelId = GetChannelIdByName(channel);
-
             if (videoType == VideoType.Clip)
             {
                 return SearchChannelClips(channelId, loadLimit, loadFrom, loadTo, loadLastVods);
@@ -499,10 +511,9 @@ namespace TwitchLeecher.Services.Services
                                 "pagination"
                             );
 
-                            if (paginationJson.ContainsKey("cursor"))
-                            {
-                                cursor = paginationJson.Value<string>("cursor");
-                            }
+                            // no cursor = last page; asking again would return the first page
+                            cursor = paginationJson?.Value<string>("cursor");
+                            stop = string.IsNullOrWhiteSpace(cursor);
 
                             foreach (JObject videoJson in videosJson)
                             {

@@ -1,4 +1,5 @@
 ﻿using System.Globalization;
+using Avalonia.Data;
 using Avalonia.Data.Converters;
 using TwitchLeecher.Core.Enums;
 
@@ -6,8 +7,6 @@ namespace TwitchLeecher.Gui.Converters
 {
     public class VideoTypeToBooleanConverter : IValueConverter
     {
-        private VideoType _lastValue = VideoType.Broadcast;
-
         #region IValueConverter Members
 
         public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
@@ -25,13 +24,7 @@ namespace TwitchLeecher.Gui.Converters
             VideoType valueEnum = (VideoType)value;
             VideoType parameterEnum = (VideoType)parameter;
 
-            if (valueEnum.Equals(parameterEnum))
-            {
-                _lastValue = parameterEnum;
-                return true;
-            }
-
-            return false;
+            return valueEnum.Equals(parameterEnum);
         }
 
         public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture)
@@ -46,13 +39,8 @@ namespace TwitchLeecher.Gui.Converters
                 throw new ApplicationException("Parameter has to be of type '" + typeof(VideoType).FullName + "'!");
             }
 
-            if ((bool)value)
-            {
-                _lastValue = (VideoType)parameter;
-                return parameter;
-            }
-
-            return _lastValue;
+            // a button that goes off must not write: the one that comes on does
+            return (bool)value ? parameter : BindingOperations.DoNothing;
         }
 
         #endregion IValueConverter Members

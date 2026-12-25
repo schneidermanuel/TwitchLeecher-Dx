@@ -144,10 +144,12 @@
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate x:DataType="sys:String">
                                         <Button Classes="favchip"
-                                                Content="{Binding StringFormat='&#x2605; {0}'}"
                                                 ToolTip.Tip="Search this channel"
                                                 Command="{Binding $parent[UserControl].((viewModels:SearchViewModel)DataContext).PickFavouriteCommand}"
-                                                CommandParameter="{Binding}" />
+                                                CommandParameter="{Binding}">
+                                            <!-- as text: a button's own content takes "_" for a keyboard shortcut -->
+                                            <TextBlock Text="{Binding StringFormat='&#x2605; {0}'}" />
+                                        </Button>
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
