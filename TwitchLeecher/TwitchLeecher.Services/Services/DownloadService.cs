@@ -1100,7 +1100,8 @@ namespace TwitchLeecher.Services.Services
                 }
                 else if (download?.DownloadState == DownloadState.Queued)
                 {
-                    // not started yet, so there is no task to stop
+                    // no task to stop, but a resumed download still has its chunks
+                    CleanUp(GetTempDir(id), _ => { });
                     download.SetDownloadState(DownloadState.Canceled);
                 }
             }
@@ -1142,10 +1143,8 @@ namespace TwitchLeecher.Services.Services
 
                     if (download != null)
                     {
-                        if (download.DownloadState == DownloadState.Paused)
-                        {
-                            CleanUp(GetTempDir(id), _ => { });
-                        }
+                        // paused, or resumed and waiting in the queue: the chunks fetched so far are still there
+                        CleanUp(GetTempDir(id), _ => { });
 
                         _downloads.Remove(download);
                     }
