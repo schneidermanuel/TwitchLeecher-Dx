@@ -1,7 +1,6 @@
 ﻿using System.Collections.ObjectModel;
 using System.Collections.Specialized;
 using System.ComponentModel;
-using System.Diagnostics;
 using System.Windows.Input;
 using Avalonia;
 using Avalonia.Media.Imaging;
@@ -366,21 +365,13 @@ namespace TwitchLeecher.Gui.ViewModels
         {
             try
             {
-                Preferences currentPrefs = _preferencesService.CurrentPreferences;
+                // Do not execute any string as command
+                if (!video.Url.ToString().StartsWith("https://")) {
+                    throw new Exception("Unsupported video URL");
+                }
 
-                if (currentPrefs.MiscUseExternalPlayer)
-                {
-                    Process.Start(currentPrefs.MiscExternalPlayer, video.Url.ToString());
-                }
-                else
-                {
-                    // Do not execute any string as command
-                    if (!video.Url.ToString().StartsWith("https://")) {
-                        throw new Exception("Unsupported video URL");
-                    }
-                    
-                    _dialogService.OpenInBrowser(video.Url.ToString());
-                }
+                // always the browser: a video player can't open a Twitch page
+                _dialogService.OpenInBrowser(video.Url.ToString());
             }
             catch (Exception ex)
             {
