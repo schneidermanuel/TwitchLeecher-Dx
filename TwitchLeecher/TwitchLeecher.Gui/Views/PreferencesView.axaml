@@ -235,8 +235,8 @@
                         <StackPanel Classes="field">
                             <CheckBox IsChecked="{Binding CurrentPreferences.MiscUseExternalPlayer}">
                                 <StackPanel>
-                                    <TextBlock Text="Play videos in an external player" />
-                                    <TextBlock Classes="sub" Text="For example VLC, instead of opening them in the browser" />
+                                    <TextBlock Text="Play downloads in an external player" />
+                                    <TextBlock Classes="sub" Text="For example VLC, instead of the default program" />
                                 </StackPanel>
                             </CheckBox>
                             <TextBlock Classes="label" Text="VIDEO PLAYER" Margin="0,6,0,0" />
