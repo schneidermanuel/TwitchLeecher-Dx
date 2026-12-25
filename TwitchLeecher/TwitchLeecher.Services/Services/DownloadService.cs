@@ -1328,10 +1328,15 @@ namespace TwitchLeecher.Services.Services
             {
                 if (File.Exists(file))
                 {
-                    saved = JsonSerializer.Deserialize(File.ReadAllText(file), SavedDownloadQueueJson.Default.SavedDownloadQueue);
+                    saved = JsonSerializer.Deserialize(ReadQueueFile(file), SavedDownloadQueueJson.Default.SavedDownloadQueue);
                 }
             }
-            catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException)
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                // still locked: the saved queue is probably fine, so don't save over it in this run
+                return;
+            }
+            catch (JsonException)
             {
                 // keep the unreadable file for inspection; the next save would overwrite it
                 TryCopy(file, file + ".bak");
@@ -1365,6 +1370,24 @@ namespace TwitchLeecher.Services.Services
                 catch (Exception ex) when (ex is ArgumentException or FormatException)
                 {
                     // one bad entry must not lose the rest
+                }
+            }
+        }
+
+        // a virus scanner or backup can hold the file for a moment, above all when the app starts with the computer
+        private static string ReadQueueFile(string file)
+        {
+            const int attempts = 5;
+
+            for (int attempt = 1; ; attempt++)
+            {
+                try
+                {
+                    return File.ReadAllText(file);
+                }
+                catch (Exception ex) when (attempt < attempts && ex is IOException or UnauthorizedAccessException)
+                {
+                    Thread.Sleep(200);
                 }
             }
         }
