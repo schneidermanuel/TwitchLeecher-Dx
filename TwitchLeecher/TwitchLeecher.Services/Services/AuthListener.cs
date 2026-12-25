@@ -23,19 +23,22 @@ namespace TwitchLeecher.Services.Services
             _eventAggregator = eventAggregator;
         }
 
-        public void StartListenForToken()
+        public string StartListenForToken()
         {
-            // Only one listener can own the port, so a new request replaces the old one
+            // Only one listener can own the port, so a new request replaces the old one and its code
             _httpListener?.Close();
 
+            string code = Constants.NewOneTimeCode();
             _httpListener = new HttpListener();
             _httpListener.Prefixes.Add(Constants.RedirectUrl + "/");
             _httpListener.Start();
 
-            _ = Listen(_httpListener);
+            _ = Listen(_httpListener, code);
+
+            return code;
         }
 
-        private async Task Listen(HttpListener httpListener)
+        private async Task Listen(HttpListener httpListener, string code)
         {
             try
             {
@@ -45,7 +48,7 @@ namespace TwitchLeecher.Services.Services
 
                     try
                     {
-                        if (await HandleRequest(context, httpListener))
+                        if (await HandleRequest(context, httpListener, code))
                         {
                             return;
                         }
@@ -64,7 +67,7 @@ namespace TwitchLeecher.Services.Services
         }
 
         // true = a token was accepted and the listener is closed
-        private async Task<bool> HandleRequest(HttpListenerContext context, HttpListener httpListener)
+        private async Task<bool> HandleRequest(HttpListenerContext context, HttpListener httpListener, string code)
         {
             var query = context.Request.QueryString;
             bool subOnly = query.ContainsKey("sub_token");
@@ -74,6 +77,13 @@ namespace TwitchLeecher.Services.Services
                 // Twitch puts the token in the URL fragment, which the browser never sends; turn it into a query
                 await Respond(context, 200,
                     "<script>let url = window.location.href.split(\"#\");window.location.href=url[0] + \"?\" + url[1]</script>");
+                return false;
+            }
+
+            // Any page in the user's browser can call localhost, so a token only counts together with the one-time code
+            if (query[subOnly ? "code" : "state"] != code)
+            {
+                await Respond(context, 403, "This sign-in is no longer valid. Please start it again from Twitch Leecher.");
                 return false;
             }
 

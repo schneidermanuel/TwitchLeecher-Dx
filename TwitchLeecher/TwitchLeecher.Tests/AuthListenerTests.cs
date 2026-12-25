@@ -31,8 +31,8 @@ public class AuthListenerTests
     [Fact]
     public async Task SignIn_WorksAfterARestart_ADroppedRequestAndAFailedCheck()
     {
-        _listener.StartListenForToken();
-        _listener.StartListenForToken();
+        string oldCode = _listener.StartListenForToken();
+        string code = _listener.StartListenForToken();
 
         using (var tcp = new TcpClient())
         {
@@ -42,13 +42,33 @@ public class AuthListenerTests
         }
 
         // Twitch can't be reached, then it can
-        Assert.Equal(HttpStatusCode.BadRequest, await Get("access_token=abc"));
+        Assert.Equal(HttpStatusCode.BadRequest, await Get($"access_token=abc&state={code}"));
         _auth.Answer = true;
-        Assert.Equal(HttpStatusCode.BadRequest, await Get("sub_token="));
-        Assert.Equal(HttpStatusCode.OK, await Get("access_token=abc"));
+        Assert.Equal(HttpStatusCode.BadRequest, await Get($"sub_token=&code={code}"));
+        Assert.Equal(HttpStatusCode.OK, await Get($"access_token=abc&state={code}"));
 
+        Assert.NotEqual(oldCode, code);
         Assert.True(await _signedIn.Task.WaitAsync(TimeSpan.FromSeconds(10)));
         Assert.Equal(new[] { "abc", "abc" }, _auth.Tokens);
+    }
+
+    [Fact]
+    public async Task TokenWithoutTheRightCode_IsRefused()
+    {
+        _auth.Answer = true;
+        string oldCode = _listener.StartListenForToken();
+        string code = _listener.StartListenForToken();
+
+        foreach (string query in new[] { "access_token=abc", $"access_token=abc&state={oldCode}", $"access_token=abc&code={code}",
+                                         "sub_token=abc", $"sub_token=abc&code={oldCode}", $"sub_token=abc&state={code}" })
+        {
+            Assert.Equal(HttpStatusCode.Forbidden, await Get(query));
+        }
+
+        Assert.Empty(_auth.Tokens);
+
+        Assert.Equal(HttpStatusCode.OK, await Get($"sub_token=abc&code={code}"));
+        Assert.Equal("abc", Assert.Single(_auth.Tokens));
     }
 
     private class FakeAuthService : IAuthService
