@@ -33,6 +33,14 @@ namespace TwitchLeecher.Core.Models
 
         private bool _appShowDonationButton;
 
+        private bool _appMinimiseToTray;
+
+        private bool _appTrayPromptShown;
+
+        private bool _appStartWithOs;
+
+        private bool _appStartMinimised;
+
         private RangeObservableCollection<string> _searchFavouriteChannels;
 
         private string _searchChannelName;
@@ -64,9 +72,17 @@ namespace TwitchLeecher.Core.Models
         private bool _downloadKeepTsOnFailure;
         private bool _downloadChatRealTime;
 
+        private int _downloadMaxSpeed;
+
         private bool _downloadDisableConversion;
 
         private bool _downloadQuickDownload;
+
+        private bool _downloadCompress;
+
+        private CompressionLevel _downloadCompressLevel = CompressionLevel.Balanced;
+
+        private CompressionEncoder _downloadCompressEncoder = CompressionEncoder.Auto;
 
         private bool _miscUseExternalPlayer;
 
@@ -94,6 +110,30 @@ namespace TwitchLeecher.Core.Models
         {
             get { return _appShowDonationButton; }
             set { SetProperty(ref _appShowDonationButton, value); }
+        }
+
+        public bool AppMinimiseToTray
+        {
+            get { return _appMinimiseToTray; }
+            set { SetProperty(ref _appMinimiseToTray, value); }
+        }
+
+        public bool AppTrayPromptShown
+        {
+            get { return _appTrayPromptShown; }
+            set { SetProperty(ref _appTrayPromptShown, value); }
+        }
+
+        public bool AppStartWithOs
+        {
+            get { return _appStartWithOs; }
+            set { SetProperty(ref _appStartWithOs, value); }
+        }
+
+        public bool AppStartMinimised
+        {
+            get { return _appStartMinimised; }
+            set { SetProperty(ref _appStartMinimised, value); }
         }
 
         public bool MiscUseExternalPlayer
@@ -226,6 +266,13 @@ namespace TwitchLeecher.Core.Models
             set { SetProperty(ref _downloadKeepTsOnFailure, value); }
         }
 
+        // MB/s for all downloads together; 0 = no limit
+        public int DownloadMaxSpeed
+        {
+            get { return _downloadMaxSpeed; }
+            set { SetProperty(ref _downloadMaxSpeed, value); }
+        }
+
         public bool DownloadDisableConversion
         {
             get { return _downloadDisableConversion; }
@@ -236,6 +283,53 @@ namespace TwitchLeecher.Core.Models
         {
             get { return _downloadQuickDownload; }
             set { SetProperty(ref _downloadQuickDownload, value); }
+        }
+
+        // re-encode finished downloads to make them smaller (default for the download dialog and quick download)
+        public bool DownloadCompress
+        {
+            get { return _downloadCompress; }
+            set { SetProperty(ref _downloadCompress, value); }
+        }
+
+        public CompressionLevel DownloadCompressLevel
+        {
+            get { return _downloadCompressLevel; }
+            set { SetProperty(ref _downloadCompressLevel, value); }
+        }
+
+        public CompressionEncoder DownloadCompressEncoder
+        {
+            get { return _downloadCompressEncoder; }
+            set { SetProperty(ref _downloadCompressEncoder, value); }
+        }
+
+        // the Settings dropdown lists the encoders in enum order
+        public int DownloadCompressEncoderIndex
+        {
+            get { return (int)_downloadCompressEncoder; }
+            set
+            {
+                if (value >= 0)
+                {
+                    DownloadCompressEncoder = (CompressionEncoder)value;
+                    FirePropertyChanged(nameof(DownloadCompressEncoderIndex));
+                }
+            }
+        }
+
+        // the Settings dropdown lists the levels in enum order
+        public int DownloadCompressLevelIndex
+        {
+            get { return (int)_downloadCompressLevel; }
+            set
+            {
+                if (value >= 0)
+                {
+                    DownloadCompressLevel = (CompressionLevel)value;
+                    FirePropertyChanged(nameof(DownloadCompressLevelIndex));
+                }
+            }
         }
 
         public int MaxConnectionCount
@@ -356,6 +450,10 @@ namespace TwitchLeecher.Core.Models
                 Version = Version,
                 AppCheckForUpdates = AppCheckForUpdates,
                 AppShowDonationButton = AppShowDonationButton,
+                AppMinimiseToTray = AppMinimiseToTray,
+                AppTrayPromptShown = AppTrayPromptShown,
+                AppStartWithOs = AppStartWithOs,
+                AppStartMinimised = AppStartMinimised,
                 MiscUseExternalPlayer = MiscUseExternalPlayer,
                 MiscExternalPlayer = MiscExternalPlayer,
                 SearchChannelName = SearchChannelName,
@@ -373,8 +471,12 @@ namespace TwitchLeecher.Core.Models
                 DownloadRemoveCompleted = DownloadRemoveCompleted,
                 DownloadKeepTsOnFailure = DownloadKeepTsOnFailure,
                 DownloadChatRealTime = DownloadChatRealTime,
+                DownloadMaxSpeed = DownloadMaxSpeed,
                 DownloadDisableConversion = DownloadDisableConversion,
                 DownloadQuickDownload = DownloadQuickDownload,
+                DownloadCompress = DownloadCompress,
+                DownloadCompressLevel = DownloadCompressLevel,
+                DownloadCompressEncoder = DownloadCompressEncoder,
                 Theme = Theme,
                 MaxConnectionCount = MaxConnectionCount
             };

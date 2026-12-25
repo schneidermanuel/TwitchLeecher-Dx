@@ -9,7 +9,7 @@
         Icon="/Assets/TL_Icon.ico"
         Width="780"
         Height="920"
-        MinWidth="780"
+        MinWidth="880"
         MinHeight="600"
         x:DataType="vm:MainWindowVM"
         Title="{Binding Title}">
@@ -53,6 +53,19 @@
         <Style Selector="Border.TlHeader TextBlock">
             <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
         </Style>
+        <!-- the logo and name are a link, not a button: no hover, press or scale effect -->
+        <Style Selector="Button.TlLogoButton">
+            <Setter Property="Transitions" Value="{x:Null}" />
+            <Setter Property="RenderTransform" Value="none" />
+        </Style>
+        <Style Selector="Button.TlLogoButton:pointerover, Button.TlLogoButton:pressed, Button.TlLogoButton:focus">
+            <Setter Property="RenderTransform" Value="none" />
+            <Setter Property="Background" Value="Transparent" />
+        </Style>
+        <Style Selector="Button.TlLogoButton:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button.TlLogoButton:pressed /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+        </Style>
         <Style Selector="Button.TlHeaderTab">
             <Setter Property="Height" Value="56" />
             <Setter Property="Padding" Value="12,0" />
@@ -69,6 +82,12 @@
         <Style Selector="Button.TlHeaderTab.active">
             <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
             <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+        <Style Selector="Button.TlHeaderTab avalonia|Icon">
+            <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}" />
+        </Style>
+        <Style Selector="Button.TlHeaderTab.active avalonia|Icon">
+            <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
         </Style>
         <Style Selector="Button.TlHeaderTab.active TextBlock.TabLabel">
             <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
@@ -123,7 +142,7 @@
                 BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,0,0,1">
             <Grid ColumnDefinitions="Auto,Auto,*,Auto" Margin="16,0">
                 <!-- the logo and name go home (Search), like most apps -->
-                <Button Grid.Column="0" Command="{Binding ShowSearchCommand}" Background="Transparent"
+                <Button Grid.Column="0" Classes="TlLogoButton" Command="{Binding ShowSearchCommand}" Background="Transparent"
                         BorderThickness="0" Padding="0" VerticalAlignment="Center" Cursor="Hand"
                         ToolTip.Tip="Go to Search" AutomationProperties.Name="Twitch Leecher, go to Search">
                     <StackPanel Orientation="Horizontal" Spacing="8">
@@ -139,15 +158,20 @@
                             Command="{Binding ShowSearchCommand}"
                             ToolTip.Tip="Search for videos"
                             AutomationProperties.Name="Search">
-                        <TextBlock Classes="TabLabel" Text="Search" />
+                        <StackPanel Orientation="Horizontal" Spacing="7">
+                            <avalonia:Icon Value="fa-solid fa-magnifying-glass" Width="13" Height="13" VerticalAlignment="Center" />
+                            <TextBlock Classes="TabLabel" Text="Search" VerticalAlignment="Center" />
+                        </StackPanel>
                     </Button>
                     <Button Classes="TlHeaderTab" Classes.active="{Binding IsDownloadsActive}"
                             Command="{Binding ShowDownloadsCommand}"
                             ToolTip.Tip="Show downloads"
                             AutomationProperties.Name="{Binding DownloadsCount, StringFormat='Downloads ({0})'}">
-                        <StackPanel Orientation="Horizontal" Spacing="6">
+                        <StackPanel Orientation="Horizontal" Spacing="7">
+                            <avalonia:Icon Value="fa-solid fa-download" Width="13" Height="13" VerticalAlignment="Center" />
                             <TextBlock Classes="TabLabel" Text="Downloads" VerticalAlignment="Center" />
-                            <Border Background="{DynamicResource DividerBrush}" CornerRadius="10" Padding="7,1" VerticalAlignment="Center">
+                            <Border Background="{DynamicResource DividerBrush}" CornerRadius="10" Padding="7,1" VerticalAlignment="Center"
+                                    IsVisible="{Binding ShowDownloadsCount}">
                                 <TextBlock Text="{Binding DownloadsCount, FallbackValue=0}" FontSize="12"
                                            FontWeight="Normal" />
                             </Border>
@@ -157,24 +181,21 @@
 
                 <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center"
                             IsVisible="{Binding IsAuthenticated}">
-                    <Button Classes="TlHeaderButton" Command="{Binding ShowPreferencesCommand}"
-                            ToolTip.Tip="Settings"
-                            AutomationProperties.Name="Settings">
-                        <StackPanel Orientation="Horizontal" Spacing="6">
-                            <avalonia:Icon Value="fa-solid fa-gear" Width="12" Height="12" />
-                            <TextBlock Text="Settings" VerticalAlignment="Center" />
-                        </StackPanel>
-                    </Button>
-                    <Button Classes="TlHeaderButton" Command="{Binding ShowInfoCommand}"
-                            ToolTip.Tip="Info"
-                            AutomationProperties.Name="Info">
-                        <avalonia:Icon Value="fa-solid fa-circle-question" Width="14" Height="14" />
-                    </Button>
                     <Button Classes="TlHeaderButton" Command="{Binding DonateCommand}"
                             IsVisible="{Binding ShowDonationButton}"
                             ToolTip.Tip="Donate"
                             AutomationProperties.Name="Donate">
                         <avalonia:Icon Value="fa-solid fa-dollar-sign" Width="14" Height="14" />
+                    </Button>
+                    <Button Classes="TlHeaderButton" Command="{Binding ShowPreferencesCommand}"
+                            ToolTip.Tip="Settings"
+                            AutomationProperties.Name="Settings">
+                        <avalonia:Icon Value="fa-solid fa-gear" Width="14" Height="14" />
+                    </Button>
+                    <Button Classes="TlHeaderButton" Command="{Binding ShowInfoCommand}"
+                            ToolTip.Tip="Info"
+                            AutomationProperties.Name="Info">
+                        <avalonia:Icon Value="fa-solid fa-circle-question" Width="14" Height="14" />
                     </Button>
                 </StackPanel>
             </Grid>
