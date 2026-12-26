@@ -111,7 +111,23 @@ namespace TwitchLeecher.Services.Services
 
                 string configFile = Path.Combine(appDataFolder, RUNTIMEDATA_FILE);
 
-                doc.Save(configFile);
+                FileStreamOptions options = new FileStreamOptions { Mode = FileMode.Create, Access = FileAccess.Write };
+
+                if (!OperatingSystem.IsWindows())
+                {
+                    // Holds the Twitch token as plain text here, so only the owner may read it (on Windows it is encrypted)
+                    options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+
+                    if (File.Exists(configFile))
+                    {
+                        File.SetUnixFileMode(configFile, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+                    }
+                }
+
+                using (FileStream stream = new FileStream(configFile, options))
+                {
+                    doc.Save(stream);
+                }
 
                 _runtimeData = runtimeData;
             }

@@ -27,12 +27,16 @@ namespace TwitchLeecher.Gui.ViewModels
         private bool _showAuthError;
         private bool _showAuthSubOnlyError;
 
+        // the token the user was already asked about, so a "No" is not repeated every hour
+        private string _reportedToken;
+
         private int _videosCount;
         private int _downloadsCount;
 
         private ViewModelBase _mainView;
 
         private readonly IEventAggregator _eventAggregator;
+        private readonly IApiService _apiService;
         private readonly IAuthService _authService;
         private readonly IDownloadService _downloadService;
         private readonly IDialogService _dialogService;
@@ -62,6 +66,7 @@ namespace TwitchLeecher.Gui.ViewModels
 
         public MainWindowVM(
             IEventAggregator eventAggregator,
+            IApiService apiService,
             IAuthService authService,
             IDownloadService downloadService,
             IDialogService dialogService,
@@ -77,6 +82,7 @@ namespace TwitchLeecher.Gui.ViewModels
             Title = au.GetProductName() + " " + au.GetAssemblyVersion().Trim();
 
             _eventAggregator = eventAggregator;
+            _apiService = apiService;
             _authService = authService;
             _downloadService = downloadService;
             _dialogService = dialogService;
@@ -276,9 +282,16 @@ namespace TwitchLeecher.Gui.ViewModels
 
         private void ShowSubOnly()
         {
-            lock (_commandLockObject)
+            try
             {
-                _navigationService.ShowAuthSubOnly();
+                lock (_commandLockObject)
+                {
+                    _navigationService.ShowAuthSubOnly();
+                }
+            }
+            catch (Exception ex)
+            {
+                _dialogService.ShowAndLogException(ex);
             }
         }
 
@@ -305,9 +318,7 @@ namespace TwitchLeecher.Gui.ViewModels
 
                 if (result == MessageBoxResult.Yes)
                 {
-                    _downloadService.Shutdown();
-                    _authService.RevokeAuthentication();
-                    _navigationService.ShowAuth();
+                    LogOut();
                 }
                 else
                 {
@@ -318,6 +329,13 @@ namespace TwitchLeecher.Gui.ViewModels
             {
                 _dialogService.ShowAndLogException(ex);
             }
+        }
+
+        private void LogOut()
+        {
+            _downloadService.Shutdown();
+            _authService.RevokeAuthentication();
+            _navigationService.ShowAuth();
         }
 
 
@@ -372,6 +390,67 @@ namespace TwitchLeecher.Gui.ViewModels
             }
         }
 
+        // A token stops working when the user changes their password or removes the app's access on twitch.tv,
+        // so Twitch asks apps to check it every hour. Being offline never counts as rejected.
+        private async Task CheckTokens()
+        {
+            try
+            {
+                string accessToken = _runtimeDataService.RuntimeData.AuthInfo?.AccessToken;
+
+                if (!string.IsNullOrWhiteSpace(accessToken)
+                    && accessToken != _reportedToken
+                    && await IsRejected(accessToken, false)
+                    && accessToken == _runtimeDataService.RuntimeData.AuthInfo?.AccessToken)
+                {
+                    _reportedToken = accessToken;
+                    await AskToSignInAgain();
+                    return;
+                }
+
+                string accessTokenSubOnly = _runtimeDataService.RuntimeData.AuthInfo?.AccessTokenSubOnly;
+
+                if (!string.IsNullOrWhiteSpace(accessTokenSubOnly)
+                    && await IsRejected(accessTokenSubOnly, true)
+                    && accessTokenSubOnly == _runtimeDataService.RuntimeData.AuthInfo?.AccessTokenSubOnly)
+                {
+                    // Twitch refuses every request that carries a dead token, public videos included
+                    _authService.RevokeAuthenticationSubOnly();
+                    await ShowSubOnlyError();
+                }
+            }
+            catch (Exception ex)
+            {
+                _dialogService.ShowAndLogException(ex);
+            }
+        }
+
+        private Task<bool> IsRejected(string accessToken, bool subOnly) =>
+            Task.Run(() => _apiService.ValidateAuthentication(accessToken, subOnly) == false);
+
+        private async Task AskToSignInAgain()
+        {
+            string question = "Twitch no longer accepts your sign-in. Do you want to log out now and sign in again?";
+
+            if (!_downloadService.CanShutdown())
+            {
+                question += " This aborts all running downloads.";
+            }
+
+            // Downloads are not paused meanwhile: nobody may be there to answer
+            MessageBoxResult result = await _dialogService.ShowMessageBox(question, "Login Error",
+                MessageBoxButton.YesNo, MessageBoxImage.Warning);
+
+            if (result == MessageBoxResult.Yes)
+            {
+                LogOut();
+            }
+        }
+
+        private Task ShowSubOnlyError() => _dialogService.ShowMessageBox(
+            "Twitch could not validate the saved access token for sub-only support. Please try to enable sub-only support again!",
+            "Login Error", MessageBoxButton.OK, MessageBoxImage.Error);
+
         public void Shown()
         {
             ShowUpdateDialog();
@@ -385,10 +464,14 @@ namespace TwitchLeecher.Gui.ViewModels
 
             if (_showAuthSubOnlyError)
             {
-                _dialogService.ShowMessageBox(
-                    "Twitch could not validate the saved access token for sub-only support. Please try to enable sub-only support again!",
-                    "Login Error", MessageBoxButton.OK, MessageBoxImage.Error);
+                ShowSubOnlyError();
             }
+
+            DispatcherTimer.Run(() =>
+            {
+                _ = CheckTokens();
+                return true;
+            }, TimeSpan.FromHours(1));
         }
 
         private bool CheckAuthentication()
@@ -397,7 +480,8 @@ namespace TwitchLeecher.Gui.ViewModels
 
             if (authInfo != null && !string.IsNullOrWhiteSpace(authInfo.AccessToken))
             {
-                bool valid = _authService.ValidateAuthentication(authInfo.AccessToken, false);
+                // offline or Twitch down: carry on with the saved sign-in
+                bool valid = _authService.ValidateAuthentication(authInfo.AccessToken, false) != false;
 
                 _showAuthError = !valid;
 
@@ -413,7 +497,7 @@ namespace TwitchLeecher.Gui.ViewModels
 
             if (authInfo != null && !string.IsNullOrWhiteSpace(authInfo.AccessTokenSubOnly))
             {
-                _showAuthSubOnlyError = !_authService.ValidateAuthentication(authInfo.AccessTokenSubOnly, true);
+                _showAuthSubOnlyError = _authService.ValidateAuthentication(authInfo.AccessTokenSubOnly, true) == false;
             }
         }
 
@@ -426,6 +510,8 @@ namespace TwitchLeecher.Gui.ViewModels
         {
             if (success)
             {
+                // logging out paused the queue
+                _downloadService.Resume();
                 ShowSearchOnStart();
             }
             else

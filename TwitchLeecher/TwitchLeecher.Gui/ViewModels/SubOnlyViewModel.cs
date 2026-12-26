@@ -1,4 +1,5 @@
-﻿using TwitchLeecher.Core.Events;
+﻿using TwitchLeecher.Core.Constants;
+using TwitchLeecher.Core.Events;
 using TwitchLeecher.Gui.Interfaces;
 using TwitchLeecher.Services.Interfaces;
 using TwitchLeecher.Shared.Events;
@@ -11,6 +12,8 @@ namespace TwitchLeecher.Gui.ViewModels
         private readonly IEventAggregator _eventAggregator;
         private readonly INavigationService _navigationService;
 
+        private string _script;
+
         public SubOnlyViewModel(IAuthListener authListener, IEventAggregator eventAggregator,
             INavigationService navigationService)
         {
@@ -19,10 +22,19 @@ namespace TwitchLeecher.Gui.ViewModels
             _navigationService = navigationService;
         }
 
+        public string Script
+        {
+            get => _script;
+            private set => SetProperty(ref _script, value);
+        }
+
         public override void OnBeforeShown()
         {
+            string code = _authListener.StartListenForToken();
+            Script = @"let token = document.cookie.match('(^|;)\\s*auth-token\\s*=\\s*([^;]+)')?.pop() || ''; " +
+                     $"window.location.href = '{Constants.RedirectUrl}?code={code}&sub_token=' + token;";
+
             _eventAggregator.GetEvent<SubOnlyAuthChangedEvent>().Subscribe(Changed);
-            _authListener.StartListenForToken();
             base.OnBeforeShown();
         }
 
