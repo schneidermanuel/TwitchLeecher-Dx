@@ -101,14 +101,13 @@ namespace TwitchLeecher.Services.Services
                 }
             }
 
-            _apiService.RevokeAuthentication(accessToken, subOnly);
-
             if (subOnly)
             {
                 RevokeAuthenticationSubOnly();
             }
             else
             {
+                _apiService.RevokeAuthentication(accessToken, false);
                 RevokeAuthentication();
             }
 
@@ -117,16 +116,15 @@ namespace TwitchLeecher.Services.Services
 
         public void RevokeAuthentication()
         {
-            AuthInfo authInfo = GetCurrentAuthInfo();
+            RevokeAuthenticationSubOnly();
 
-            if (!string.IsNullOrWhiteSpace(authInfo.AccessTokenSubOnly))
-            {
-                RevokeAuthentication(authInfo, authInfo.AccessTokenSubOnly, true);
-            }
+            AuthInfo authInfo = GetCurrentAuthInfo();
 
             if (!string.IsNullOrWhiteSpace(authInfo.AccessToken))
             {
-                RevokeAuthentication(authInfo, authInfo.AccessToken, false);
+                _apiService.RevokeAuthentication(authInfo.AccessToken, false);
+                authInfo.AccessToken = null;
+                FireIsAuthorizedChanged(authInfo);
             }
         }
 
@@ -136,27 +134,10 @@ namespace TwitchLeecher.Services.Services
 
             if (!string.IsNullOrWhiteSpace(authInfo.AccessTokenSubOnly))
             {
-                RevokeAuthentication(authInfo, authInfo.AccessTokenSubOnly, true);
-            }
-        }
-
-        private void RevokeAuthentication(AuthInfo authInfo, string accessToken, bool subOnly)
-        {
-            if (!string.IsNullOrWhiteSpace(accessToken))
-            {
-                _apiService.RevokeAuthentication(accessToken, subOnly);
-            }
-
-            if (subOnly)
-            {
+                // only forgotten here: it is the token of the user's browser, cancelling it could sign them out of twitch.tv
                 authInfo.AccessTokenSubOnly = null;
+                FireIsAuthorizedChanged(authInfo);
             }
-            else
-            {
-                authInfo.AccessToken = null;
-            }
-
-            FireIsAuthorizedChanged(authInfo);
         }
 
         private void FireIsAuthorizedChanged(AuthInfo authInfo)
