@@ -42,7 +42,7 @@
                         <Border x:Name="border" BorderBrush="{TemplateBinding BorderBrush}"
                                 BorderThickness="{TemplateBinding BorderThickness}"
                                 Background="{TemplateBinding Background}">
-                            <ContentPresenter x:Name="contentPresenter" Focusable="False"
+                            <ContentPresenter x:Name="contentPresenter" Content="{TemplateBinding Content}" Focusable="False"
                                               HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
                                               Margin="{TemplateBinding Padding}" RecognizesAccessKey="True"
                                               VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
@@ -105,7 +105,7 @@
                        Margin="15,5,0,0" />
             <Button Classes="DonateButton" Grid.Row="10" Command="{Binding DonateCommand}" HorizontalAlignment="Left"
                     Margin="15,5,0,0" Cursor="Hand">
-                <Image Classes="Img_Donate" />
+                <Image Source="/Assets/Donate.png" Stretch="None" />
             </Button>
         </Grid>
     </ScrollViewer>

@@ -77,13 +77,14 @@ namespace TwitchLeecher.Gui.ViewModels
 
         #region Methods
 
-        private void Copy()
+        private async void Copy()
         {
             try
             {
-                lock (_commandLockObject)
+                // not blocking: the clipboard may need the UI thread to finish
+                if (_window.Clipboard is { } clipboard)
                 {
-                    _window.Clipboard?.SetTextAsync(_download?.Log).GetAwaiter().GetResult();
+                    await clipboard.SetTextAsync(_download?.Log);
                 }
             }
             catch (Exception ex)
